@@ -9,7 +9,7 @@ export async function launchBrowser(): Promise<Browser> {
     const executablePath = await serverlessChromium.executablePath(packUrl);
     return chromium.launch({
       args: [
-        ...serverlessChromium.args.filter((arg) => arg !== '--single-process' && arg !== '--no-zygote'),
+        ...serverlessChromium.args,
         '--no-sandbox',
         '--disable-dev-shm-usage',
       ],

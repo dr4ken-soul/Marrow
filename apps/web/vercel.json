@@ -1,7 +1,9 @@
 {
   "functions": {
     "src/app/api/**/route.ts": {
-      "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
+      "includeFiles": "node_modules/@sparticuz/chromium-min/**",
+      "memory": 1024,
+      "maxDuration": 300
     }
   }
 }
