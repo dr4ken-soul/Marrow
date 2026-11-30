@@ -11,5 +11,7 @@ export async function GET() {
     awsRegionSet: Boolean(process.env.AWS_REGION),
     databaseConfigured: Boolean(process.env.MARROW_DB_PATH),
     specimenOriginConfigured: Boolean(process.env.MARROW_SPECIMEN_ORIGIN),
+    vercelRuntime: Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_REGION),
+    serverlessBrowserConfigured: process.env.MARROW_SERVERLESS_BROWSER === '1',
   });
 }
