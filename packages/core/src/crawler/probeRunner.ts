@@ -41,8 +41,9 @@ async function replay(browser: Browser, url: string, path: string[], cookie?: Cr
 
 export async function crawlTarget(targetUrl: string, options: CrawlOptions = {}): Promise<CrawlResult> {
   const url = validateTargetUrl(targetUrl);
-  const maxDepth = options.maxDepth ?? 3;
-  const maxStates = options.maxStates ?? 14;
+  const serverless = Boolean(process.env.MARROW_SERVERLESS_BROWSER);
+  const maxDepth = options.maxDepth ?? (serverless ? 2 : 3);
+  const maxStates = options.maxStates ?? (serverless ? 10 : 14);
   const browser = await launchBrowser();
   const specimenOrigin = process.env.MARROW_SPECIMEN_ORIGIN ?? 'http://localhost:3000';
   const effectiveCookie: CrawlOptions['sessionCookie'] = options.sessionCookie
@@ -113,9 +114,14 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
           }
 
           const nextPath = [...item.path, anchor.id];
-          const probe = await replay(browser, url.toString(), nextPath, makeCookie());
+          let probe: Awaited<ReturnType<typeof replay>> | null = null;
           try {
-            const next = await extractDomStateHash(probe.page);
+            probe = await replay(browser, url.toString(), nextPath, makeCookie());
+          } catch {
+            continue;
+          }
+          try {
+            const next = await extractDomStateHash(probe!.page);
             const existingId = known.get(next.hash);
             let targetId = existingId;
             if (!existingId && states.length < maxStates) {
@@ -126,14 +132,14 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
               known.set(next.hash, uniqueNextId);
               targetId = uniqueNextId;
               paths.set(uniqueNextId, nextPath);
-              const nextAnchors = await extractAriaAnchors(probe.page);
+              const nextAnchors = await extractAriaAnchors(probe!.page);
               states.push({
                 id: uniqueNextId,
                 domStateHash: next.hash,
                 label: titleFromMarker(next.marker, next.hash),
-                routeUrl: probe.page.url(),
+                routeUrl: probe!.page.url(),
                 ariaAnchors: nextAnchors,
-                screenshotDataUrl: await captureScreenshot(probe.page),
+                screenshotDataUrl: await captureScreenshot(probe!.page),
                 isFinal: nextAnchors.filter((item) => !item.disabled).length === 0,
               });
               queue.push({ hash: next.hash, path: nextPath, depth: item.depth + 1 });
@@ -148,11 +154,11 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
               });
             }
           } finally {
-            await probe.context.close();
+            await probe!.context.close().catch(() => undefined);
           }
         }
       } finally {
-        await context.close();
+        await context.close().catch(() => undefined);
       }
     }
   } finally {

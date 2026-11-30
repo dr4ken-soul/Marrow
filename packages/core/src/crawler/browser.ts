@@ -8,7 +8,11 @@ export async function launchBrowser(): Promise<Browser> {
       ?? 'https://github.com/Sparticuz/chromium/releases/download/v137.0.1/chromium-v137.0.1-pack.x64.tar';
     const executablePath = await serverlessChromium.executablePath(packUrl);
     return chromium.launch({
-      args: [...serverlessChromium.args, '--no-sandbox', '--disable-dev-shm-usage'],
+      args: [
+        ...serverlessChromium.args.filter((arg) => arg !== '--single-process' && arg !== '--no-zygote'),
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+      ],
       executablePath,
       headless: true,
     });
