@@ -1,5 +1,6 @@
 export * from './types/index.ts';
 export * from './crawler/guardrail.ts';
+export * from './crawler/browser.ts';
 export * from './crawler/ariaExtractor.ts';
 export * from './crawler/probeRunner.ts';
 export * from './compiler/scxmlBuilder.ts';

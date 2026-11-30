@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { launchBrowser } from '../crawler/browser.ts';
 import { randomUUID } from 'node:crypto';
 import type { CompiledRun } from '../types/index.ts';
 
@@ -56,7 +56,7 @@ export async function executeLiveTool(input: ExecuteInput): Promise<ExecuteResul
     });
   }
 
-  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const browser = await launchBrowser();
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     if (input.sessionCookie) await context.addCookies([input.sessionCookie]);

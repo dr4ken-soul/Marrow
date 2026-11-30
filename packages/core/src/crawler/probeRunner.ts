@@ -1,4 +1,5 @@
-import { chromium, type Browser } from 'playwright';
+import type { Browser } from 'playwright';
+import { launchBrowser } from './browser.ts';
 import { slugify } from '../compiler/scxmlBuilder.ts';
 import { randomUUID } from 'node:crypto';
 import { captureScreenshot, extractAriaAnchors, extractDomStateHash, validateTargetUrl } from './ariaExtractor.ts';
@@ -42,7 +43,7 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
   const url = validateTargetUrl(targetUrl);
   const maxDepth = options.maxDepth ?? 3;
   const maxStates = options.maxStates ?? 14;
-  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const browser = await launchBrowser();
   const specimenOrigin = process.env.MARROW_SPECIMEN_ORIGIN ?? 'http://localhost:3000';
   const effectiveCookie: CrawlOptions['sessionCookie'] = options.sessionCookie
     ?? (url.origin === new URL(specimenOrigin).origin

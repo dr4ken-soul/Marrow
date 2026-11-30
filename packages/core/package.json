@@ -14,10 +14,11 @@
     "test": "tsx --test src/**/*.test.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@sparticuz/chromium": "^137.0.1",
     "fast-check": "^4.11.0",
     "jszip": "^3.10.1",
     "playwright": "^1.55.0",
-    "zod": "^4.1.5",
-    "@modelcontextprotocol/sdk": "^1.30.0"
+    "zod": "^4.1.5"
   }
 }
