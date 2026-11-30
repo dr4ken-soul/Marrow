@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.npm/
+
+# Framework build output
+.next/
+out/
+dist/
+*.tsbuildinfo
+
+# Local environment and credentials
+.env
+.env.*
+!**/.env.example
+*.pem
+*.key
+*token*
+credential*
+
+# Runtime data
+data/
+*.sqlite
+*.sqlite-journal
+
+# Vercel local state
+.vercel/
+
+# Logs
+*.log
+.DS_Store
+
+# NOTE: /.kiro/ is intentionally NOT ignored. Kiroween requires it committed.
+
+# Local audit artifacts
+.audit/

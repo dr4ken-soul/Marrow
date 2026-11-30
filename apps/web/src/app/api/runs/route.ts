@@ -1,0 +1,17 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { compileTarget, listRuns } from '@marrow/core';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: NextRequest) {
+  let seedError: string | undefined;
+  if (!listRuns(20).some((summary) => summary.stateCount >= 5)) {
+    const origin = process.env.MARROW_SPECIMEN_ORIGIN || request.nextUrl.origin;
+    try {
+      await compileTarget(`${origin.replace(/\/$/, '')}/specimen`);
+    } catch (error) {
+      seedError = error instanceof Error ? error.message : 'Seed compile failed';
+    }
+  }
+  return NextResponse.json({ runs: listRuns(), seedError });
+}

@@ -1,0 +1,167 @@
+import { chromium, type Browser } from 'playwright';
+import { slugify } from '../compiler/scxmlBuilder.ts';
+import { randomUUID } from 'node:crypto';
+import { captureScreenshot, extractAriaAnchors, extractDomStateHash, validateTargetUrl } from './ariaExtractor.ts';
+import type { AriaAnchor, CrawlResult, ObservedEdge, ObservedState } from '../types/index.ts';
+
+interface QueueItem {
+  hash: string;
+  path: string[];
+  depth: number;
+}
+
+export interface CrawlOptions {
+  maxDepth?: number;
+  maxStates?: number;
+  sessionCookie?: { name: string; value: string; url: string };
+}
+
+function titleFromMarker(marker: string, hash: string): string {
+  return marker
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[-_]/g, ' ')
+    .trim() || `State ${hash.slice(0, 6)}`;
+}
+
+async function replay(browser: Browser, url: string, path: string[], cookie?: CrawlOptions['sessionCookie']) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  if (cookie) await context.addCookies([cookie]);
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+  for (const anchorId of path) {
+    const target = page.locator(`[data-anchor-id="${anchorId}"]`).first();
+    if (await target.count()) {
+      await target.click({ timeout: 4000 }).catch(() => undefined);
+      await page.waitForTimeout(120);
+    }
+  }
+  return { context, page };
+}
+
+export async function crawlTarget(targetUrl: string, options: CrawlOptions = {}): Promise<CrawlResult> {
+  const url = validateTargetUrl(targetUrl);
+  const maxDepth = options.maxDepth ?? 3;
+  const maxStates = options.maxStates ?? 14;
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const specimenOrigin = process.env.MARROW_SPECIMEN_ORIGIN ?? 'http://localhost:3000';
+  const effectiveCookie: CrawlOptions['sessionCookie'] = options.sessionCookie
+    ?? (url.origin === new URL(specimenOrigin).origin
+      ? { name: 'berth_session', value: randomUUID(), url: url.origin }
+      : undefined);
+  const makeCookie = (): CrawlOptions['sessionCookie'] => effectiveCookie
+    ? { ...effectiveCookie, value: randomUUID() }
+    : undefined;
+  const states: ObservedState[] = [];
+  const edges: ObservedEdge[] = [];
+  const known = new Map<string, string>();
+  const paths = new Map<string, string[]>();
+  const queue: QueueItem[] = [{ hash: '', path: [], depth: 0 }];
+
+  try {
+    while (queue.length > 0 && states.length < maxStates) {
+      const item = queue.shift()!;
+      const { context, page } = await replay(browser, url.toString(), item.path, makeCookie());
+      try {
+        const { hash, marker } = await extractDomStateHash(page);
+        const anchors: AriaAnchor[] = await extractAriaAnchors(page);
+        let uniqueId = known.get(hash);
+        if (!uniqueId) {
+          const baseId = slugify(marker || `State${states.length + 1}`);
+          uniqueId = states.some((state) => state.id === baseId) ? `${baseId}${states.length + 1}` : baseId;
+          known.set(hash, uniqueId);
+          states.push({
+            id: uniqueId,
+            domStateHash: hash,
+            label: titleFromMarker(marker, hash),
+            routeUrl: page.url(),
+            ariaAnchors: anchors,
+            screenshotDataUrl: await captureScreenshot(page),
+            isFinal: anchors.filter((anchor) => !anchor.disabled).length === 0,
+          });
+        }
+        paths.set(uniqueId, item.path);
+
+        if (item.depth >= maxDepth) continue;
+
+        for (const anchor of anchors) {
+          if (anchor.disabled) continue;
+          if (anchor.isDestructive) {
+            const guardedId = `${uniqueId}_Guard`;
+            if (!states.some((state) => state.id === guardedId)) {
+              known.set(`guard:${guardedId}`, guardedId);
+              paths.set(guardedId, item.path);
+              states.push({
+                id: guardedId,
+                domStateHash: `guard:${guardedId}`,
+                label: `${uniqueId} guard confirmation`,
+                routeUrl: page.url(),
+                ariaAnchors: [],
+                screenshotDataUrl: undefined,
+                isFinal: true,
+              });
+            }
+            edges.push({
+              fromStateId: uniqueId,
+              toStateId: guardedId,
+              event: anchor.name,
+              anchorId: anchor.id,
+              requiresApproval: true,
+              guardReason: anchor.guardReason,
+            });
+            continue;
+          }
+
+          const nextPath = [...item.path, anchor.id];
+          const probe = await replay(browser, url.toString(), nextPath, makeCookie());
+          try {
+            const next = await extractDomStateHash(probe.page);
+            const existingId = known.get(next.hash);
+            let targetId = existingId;
+            if (!existingId && states.length < maxStates) {
+              const nextStateId = slugify(next.marker || `State${states.length + 1}`);
+              const uniqueNextId = states.some((state) => state.id === nextStateId)
+                ? `${nextStateId}${states.length + 1}`
+                : nextStateId;
+              known.set(next.hash, uniqueNextId);
+              targetId = uniqueNextId;
+              paths.set(uniqueNextId, nextPath);
+              const nextAnchors = await extractAriaAnchors(probe.page);
+              states.push({
+                id: uniqueNextId,
+                domStateHash: next.hash,
+                label: titleFromMarker(next.marker, next.hash),
+                routeUrl: probe.page.url(),
+                ariaAnchors: nextAnchors,
+                screenshotDataUrl: await captureScreenshot(probe.page),
+                isFinal: nextAnchors.filter((item) => !item.disabled).length === 0,
+              });
+              queue.push({ hash: next.hash, path: nextPath, depth: item.depth + 1 });
+            }
+            if (targetId) {
+              edges.push({
+                fromStateId: uniqueId,
+                toStateId: targetId,
+                event: anchor.name,
+                anchorId: anchor.id,
+                requiresApproval: false,
+              });
+            }
+          } finally {
+            await probe.context.close();
+          }
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+
+  return {
+    targetUrl: url.toString(),
+    targetName: url.hostname === 'localhost' ? 'Berth' : url.hostname.replace(/^www\./, ''),
+    states,
+    edges,
+  };
+}

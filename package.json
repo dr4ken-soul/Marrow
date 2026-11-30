@@ -1,0 +1,33 @@
+{
+  "name": "marrow",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Formal Statechart-to-MCP compiler for API-less web applications",
+  "license": "MIT",
+  "workspaces": [
+    "packages/core",
+    "apps/web",
+    "apps/crew-app"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @marrow/web",
+    "build": "npm run build --workspace @marrow/core && npm run build --workspace @marrow/web && npm run build --workspace @marrow/crew-app",
+    "typecheck": "npm run typecheck --workspace @marrow/core && npm run typecheck --workspace @marrow/web && npm run typecheck --workspace @marrow/crew-app",
+    "test": "npm run test --workspace @marrow/core",
+    "verify": "npm run typecheck && npm test && npm run build",
+    "e2e": "tsx scripts/e2e.ts",
+    "audit": "tsx scripts/audit.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

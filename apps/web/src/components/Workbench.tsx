@@ -1,0 +1,314 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  Background,
+  Controls,
+  Handle,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import type { CompiledRun, CompiledRunSummary } from '@marrow/core';
+
+type Tab = 'tools' | 'spec' | 'pbt' | 'runner';
+
+interface GuardInfo {
+  toolName: string;
+  selector: string;
+  transition: string;
+  consequence: string;
+}
+
+function StateNode({ data, selected }: NodeProps) {
+  const payload = data as { label: string; role: string; guarded: boolean };
+  return (
+    <div className={`min-w-[172px] rounded-[var(--radius-md)] border px-3.5 py-2.5 ${selected ? 'border-[var(--accent-crimson)] bg-[var(--bg-elevated)] shadow-[0_0_0_1px_var(--accent-crimson)]' : payload.guarded ? 'border-[var(--status-guard)] bg-[var(--bg-panel)]' : 'border-[var(--border-default)] bg-[var(--bg-panel)]'}`}>
+      <Handle type="target" position={Position.Left} />
+      <div className="font-mono text-xs text-[var(--text-primary)]">{payload.label}</div>
+      <div className="mt-1 text-[11px] text-[var(--text-secondary)]">{payload.role}</div>
+      {payload.guarded ? <div className="mt-1 font-mono text-[10px] text-[var(--status-guard)]">GUARDED</div> : null}
+      <Handle type="source" position={Position.Right} />
+    </div>
+  );
+}
+
+const nodeTypes = { stateNode: StateNode };
+
+export function Workbench() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [runs, setRuns] = useState<CompiledRunSummary[]>([]);
+  const [run, setRun] = useState<CompiledRun | null>(null);
+  const [target, setTarget] = useState(params.get('target') === 'berth' ? 'berth' : '');
+  const [status, setStatus] = useState('IDLE');
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState<Tab>('tools');
+  const [selectedStateId, setSelectedStateId] = useState(params.get('state') ?? '');
+  const [toolName, setToolName] = useState('');
+  const [approval, setApproval] = useState('');
+  const [guard, setGuard] = useState<GuardInfo | null>(null);
+  const [execution, setExecution] = useState<Record<string, unknown> | null>(null);
+  const [mobilePane, setMobilePane] = useState<'aria' | 'graph' | 'mcp'>('graph');
+
+  useEffect(() => {
+    fetch('/api/runs')
+      .then((response) => response.json())
+      .then((data: { runs: CompiledRunSummary[] }) => {
+        setRuns(data.runs ?? []);
+        const requested = params.get('runId');
+        const id = requested ?? data.runs?.[0]?.id;
+        if (id) loadRun(id);
+      })
+      .catch(() => setError('Could not load runs'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadRun = useCallback(async (id: string) => {
+    const response = await fetch(`/api/runs/${id}`);
+    if (!response.ok) return;
+    const data = (await response.json()) as CompiledRun;
+    setRun(data);
+    setStatus('READY');
+    setSelectedStateId((current) => current || data.states[0]?.id || '');
+    window.history.replaceState(null, '', `/workbench?runId=${id}`);
+  }, []);
+
+  const compile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setStatus('COMPILING');
+    try {
+      const response = await fetch('/api/compile', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ targetUrl: target || 'berth' }),
+      });
+      const data = (await response.json()) as { runId?: string; error?: string };
+      if (!response.ok || !data.runId) throw new Error(data.error ?? 'Compile failed');
+      setStatus('FUZZING_PBT');
+      await loadRun(data.runId);
+      const list = await fetch('/api/runs').then((item) => item.json());
+      setRuns(list.runs ?? []);
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Compile failed');
+      setStatus('ERROR');
+    }
+  };
+
+  const selectState = (id: string) => {
+    setSelectedStateId(id);
+    if (run) window.history.replaceState(null, '', `/workbench?runId=${run.id}&state=${id}`);
+  };
+
+  const execute = async (overrideToken?: string) => {
+    if (!run || !toolName) return;
+    const response = await fetch(`/api/runs/${run.id}/execute`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ toolName, args: {}, approvalToken: overrideToken ?? (approval || undefined) }),
+    });
+    const data = (await response.json()) as Record<string, unknown>;
+    if (response.status === 409) {
+      const detail = (data.detail ?? {}) as GuardInfo;
+      setGuard({ toolName: detail.toolName ?? toolName, selector: detail.selector ?? '', transition: detail.transition ?? '', consequence: detail.consequence ?? '' });
+      return;
+    }
+    setGuard(null);
+    setExecution(data);
+  };
+
+  const nodes: Node[] = useMemo(() => {
+    return (run?.states ?? []).map((state, index) => ({
+      id: state.id,
+      type: 'stateNode',
+      position: { x: state.position?.x ?? 80 + index * 240, y: state.position?.y ?? 60 },
+      data: {
+        label: state.id,
+        role: state.label,
+        guarded: state.id.endsWith('_Guard'),
+      },
+      selected: state.id === selectedStateId,
+    }));
+  }, [run, selectedStateId]);
+
+  const edges: Edge[] = useMemo(() => {
+    return (run?.transitions ?? []).map((transition) => ({
+      id: transition.id,
+      source: transition.fromStateId,
+      target: transition.toStateId,
+      label: transition.event,
+      animated: transition.fromStateId === selectedStateId,
+      style: { stroke: transition.requiresApproval ? 'var(--status-guard)' : 'var(--accent-crimson)' },
+      labelStyle: { fill: 'var(--text-secondary)', fontSize: 10 },
+    }));
+  }, [run, selectedStateId]);
+
+  const selected = run?.states.find((state) => state.id === selectedStateId) ?? run?.states[0];
+  const tools = (run?.tools ?? []).filter((tool) => !selected || tool.fromStateId === selected.id || tool.requiresApproval);
+
+  return (
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] max-lg:h-auto max-lg:min-h-[100dvh] max-lg:overflow-y-auto">
+      <form onSubmit={compile} className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-panel)] px-3 sm:px-4 z-30">
+        <span className="font-mono text-xs font-semibold uppercase tracking-[0.24em]">MARROW</span>
+        <input
+          type="url"
+          aria-label="Target web app URL"
+          value={target}
+          onChange={(event) => setTarget(event.target.value)}
+          placeholder="https://target.app or berth"
+          className="h-8 w-full max-w-md rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-crimson)] focus:outline-none"
+        />
+        <button type="button" onClick={() => setTarget('berth')} className="hidden font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:block">BERTH PRESET</button>
+        <button type="submit" disabled={status === 'COMPILING'} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-crimson)] px-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#090A0C] hover:bg-[#FF6873] disabled:opacity-50 transition-colors">
+          COMPILE TARGET
+        </button>
+        <span aria-live="polite" className="font-mono text-[11px] text-[var(--status-verified)]">{status}</span>
+      </form>
+
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12">
+        <aside aria-label="Workbench tools" className="hidden lg:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-[var(--border-subtle)] bg-[var(--bg-panel)] py-3 z-30">
+          <button aria-label="Runs" onClick={() => setTab('pbt')} className="material-icons-outlined text-[18px] text-[var(--text-secondary)]">account_tree</button>
+          <button aria-label="Berth" onClick={() => setTarget('berth')} className="material-icons-outlined text-[18px] text-[var(--text-secondary)]">lan</button>
+          <button aria-label="Export" onClick={() => run && router.push(`/exports/${run.id}`)} className="material-icons-outlined text-[18px] text-[var(--text-secondary)]">download</button>
+        </aside>
+
+        <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12 lg:col-span-11">
+          <div className={`${mobilePane === 'aria' ? 'flex' : 'hidden'} lg:flex min-h-0 flex-col border-b border-[var(--border-subtle)] lg:border-b-0 lg:border-r bg-[var(--bg-canvas)] overflow-hidden lg:col-span-3`}>
+            <div className="border-b border-[var(--border-subtle)] p-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">PANE 1 · TARGET BROWSER AND ARIA</div>
+            {selected?.screenshotDataUrl ? (
+              <div className="relative m-2 border border-[var(--border-subtle)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={selected.screenshotDataUrl} alt={`Captured state ${selected.id}`} className="w-full" />
+                {selected.ariaAnchors.find((anchor) => anchor.id === tools.find((tool) => tool.fromStateId === selected.id)?.anchorId)?.boundingBox ? null : null}
+              </div>
+            ) : null}
+            <div className="min-h-0 flex-1 overflow-y-auto p-2 font-mono text-[11px]">
+              {(selected?.ariaAnchors ?? []).map((anchor) => (
+                <button
+                  key={anchor.id}
+                  type="button"
+                  onClick={() => setToolName((run?.tools.find((tool) => tool.anchorId === anchor.id)?.name) ?? toolName)}
+                  className={`mb-1 flex w-full justify-between gap-2 rounded-[var(--radius-xs)] border p-2 text-left ${anchor.isDestructive ? 'border-[var(--status-guard)]/50 text-[var(--status-guard)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'}`}
+                >
+                  <span>{anchor.role}</span>
+                  <span className="truncate">{anchor.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={`${mobilePane === 'graph' ? 'flex' : 'hidden'} lg:flex relative min-h-[380px] flex-1 flex-col bg-[var(--bg-canvas)] drafting-grid lg:col-span-5`}>
+            <div className="z-20 flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] p-2">
+              {['Zoom In', 'Zoom Out', 'Fit View', 'Prev State', 'Next State'].map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-label={label}
+                  onClick={() => {
+                    const ids = run?.states.map((state) => state.id) ?? [];
+                    const index = ids.indexOf(selectedStateId);
+                    if (label === 'Prev State') selectState(ids[(index - 1 + ids.length) % ids.length] ?? '');
+                    if (label === 'Next State') selectState(ids[(index + 1) % ids.length] ?? '');
+                  }}
+                  className="rounded border border-[var(--border-default)] px-2 py-1 font-mono text-[10px] text-[var(--text-secondary)]"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-[340px] flex-1">
+              <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={(_, node) => selectState(node.id)} fitView>
+                <Background color="var(--grid-line)" gap={32} />
+                <Controls />
+              </ReactFlow>
+            </div>
+          </div>
+
+          <div className={`${mobilePane === 'mcp' ? 'flex' : 'hidden'} lg:flex min-h-0 flex-col border-t border-[var(--border-subtle)] lg:border-t-0 lg:border-l bg-[var(--bg-panel)] overflow-hidden lg:col-span-4`}>
+            <div className="flex gap-2 border-b border-[var(--border-subtle)] p-2 lg:hidden">
+              {(['aria', 'graph', 'mcp'] as const).map((pane) => (
+                <button key={pane} type="button" onClick={() => setMobilePane(pane)} className="rounded border border-[var(--border-default)] px-2 py-1 font-mono text-[10px] uppercase">{pane}</button>
+              ))}
+            </div>
+            <div role="tablist" aria-label="Inspector" onKeyDown={(event) => {
+              const tabs: Tab[] = ['tools', 'spec', 'pbt', 'runner'];
+              const index = tabs.indexOf(tab);
+              if (event.key === 'ArrowRight') setTab(tabs[(index + 1) % tabs.length]!);
+              if (event.key === 'ArrowLeft') setTab(tabs[(index - 1 + tabs.length) % tabs.length]!);
+            }} className="flex border-b border-[var(--border-subtle)]">
+              {([['tools', 'MCP Tools'], ['spec', 'EARS & SCXML'], ['pbt', 'PBT Fuzzer'], ['runner', 'Live Runner']] as Array<[Tab, string]>).map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`flex-1 px-2 py-2 font-mono text-[10px] uppercase ${tab === id ? 'text-[var(--accent-crimson)]' : 'text-[var(--text-secondary)]'}`}>{label}</button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              {tab === 'tools' ? (
+                <div>
+                  {tools.map((tool) => (
+                    <button key={tool.name} type="button" onClick={() => { setToolName(tool.name); setTab('runner'); }} className={`mb-2 w-full rounded border p-2 text-left ${toolName === tool.name ? 'border-[var(--accent-crimson)]' : 'border-[var(--border-subtle)]'}`}>
+                      <div className="text-[var(--text-primary)]">{tool.name}</div>
+                      <div className="mt-1">{tool.description}</div>
+                      {tool.requiresApproval ? <div className="mt-1 text-[var(--status-guard)]">APPROVAL REQUIRED</div> : null}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {tab === 'spec' ? (
+                <div>
+                  <pre className="whitespace-pre-wrap">{run?.earsMarkdown ?? 'No compiled specification'}</pre>
+                  <details className="mt-4"><summary>SCXML</summary><pre className="mt-2 whitespace-pre-wrap">{run?.scxmlXml ?? ''}</pre></details>
+                </div>
+              ) : null}
+              {tab === 'pbt' ? (
+                <div>
+                  <p className={run?.pbtReport?.passed ? 'text-[var(--status-verified)]' : 'text-[var(--status-guard)]'}>
+                    {run?.pbtReport ? `${run.pbtReport.runsExecuted} runs · ${run.pbtReport.passed ? 'VERIFIED' : 'COUNTEREXAMPLE FOUND'}` : 'NO REPORT'}
+                  </p>
+                  <pre className="mt-2 whitespace-pre-wrap">{(run?.pbtReport?.invariantsChecked ?? []).join('\n')}</pre>
+                </div>
+              ) : null}
+              {tab === 'runner' ? (
+                <div>
+                  <label className="block">Tool
+                    <select value={toolName} onChange={(event) => setToolName(event.target.value)} className="mt-1 w-full border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2">
+                      <option value="">Select tool</option>
+                      {(run?.tools ?? []).map((tool) => <option key={tool.name} value={tool.name}>{tool.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="mt-3 block">Approval token
+                    <input value={approval} onChange={(event) => setApproval(event.target.value)} placeholder="VOID for guarded tools" className="mt-1 w-full border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2" />
+                  </label>
+                  <button type="button" onClick={() => execute()} className="mt-3 rounded bg-[var(--accent-crimson)] px-3 py-2 text-[#090A0C]">RUN MCP TOOL</button>
+                  {execution ? <pre className="mt-3 whitespace-pre-wrap">{JSON.stringify(execution, null, 2)}</pre> : null}
+                  {execution?.screenshotDataUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={String(execution.screenshotDataUrl)} alt="Live execution result" className="mt-3 w-full border border-[var(--border-subtle)]" />
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {error ? <div role="alert" className="fixed bottom-4 left-4 z-60 max-w-md border border-[var(--status-error)] bg-[var(--bg-surface)] p-3 font-mono text-xs">{error}</div> : null}
+
+      <dialog open={guard !== null} className="fixed inset-0 z-50 m-auto max-w-md rounded-[var(--radius-md)] border border-[var(--status-guard)]/60 bg-[var(--bg-surface)] p-6 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/75">
+        <h2 className="font-mono text-sm uppercase tracking-[0.12em] text-[var(--status-guard)]">GUARDRAIL INTERCEPTOR</h2>
+        <p className="mt-3 font-mono text-xs">Tool: {guard?.toolName}</p>
+        <p className="mt-1 font-mono text-xs">Selector: {guard?.selector}</p>
+        <p className="mt-1 font-mono text-xs">Transition: {guard?.transition}</p>
+        <p className="mt-1 font-mono text-xs">Consequence: {guard?.consequence}</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={() => setGuard(null)} className="rounded border border-[var(--border-default)] px-3 py-2 font-mono text-xs">CANCEL</button>
+          <button type="button" onClick={() => { setApproval('VOID'); void execute('VOID'); }} className="rounded bg-[var(--status-guard)] px-3 py-2 font-mono text-xs text-[#090A0C]">APPROVE EXECUTION</button>
+        </div>
+      </dialog>
+    </div>
+  );
+}

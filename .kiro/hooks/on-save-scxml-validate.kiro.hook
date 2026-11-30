@@ -1,0 +1,6 @@
+{
+  "name": "on-save-scxml-validate",
+  "description": "Validate emitted SCXML XML when compiler sources change",
+  "trigger": { "type": "fileEdited", "patterns": ["packages/core/src/compiler/**"] },
+  "action": { "type": "shell", "command": "npm run test --workspace @marrow/core -- --test-name-pattern scxml" }
+}

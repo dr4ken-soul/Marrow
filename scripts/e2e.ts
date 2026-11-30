@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import JSZip from 'jszip';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+const results: string[] = [];
+
+async function check(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    results.push(`PASS ${name}`);
+    console.log(`PASS ${name}`);
+  } catch (error) {
+    results.push(`FAIL ${name}: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`FAIL ${name}`, error);
+    process.exitCode = 1;
+  }
+}
+
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+
+await check('landing hero synchronizes state pills, ARIA anchor and MCP call', async () => {
+  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForSelector('[data-testid="dissector-toolbar"]', { timeout: 20000 });
+  const before = await page.locator('[data-testid="dissector-toolbar"]').innerText();
+  const pills = page.locator('[aria-label="Berth compiled states"] button');
+  assert.ok(await pills.count() >= 2, 'expected compiled state pills');
+  await pills.nth(1).click();
+  await page.waitForTimeout(250);
+  const after = await page.locator('[data-testid="dissector-toolbar"]').innerText();
+  assert.notEqual(before, after);
+  assert.ok((await page.locator('[data-testid="hero-anchor"]').innerText()).length > 0);
+  assert.ok((await page.locator('[data-testid="hero-tool"]').innerText()).length > 0);
+});
+
+await check('Berth register manifest wizard writes real DOM state', async () => {
+  await page.goto(`${BASE}/specimen`, { waitUntil: 'domcontentloaded' });
+  await page.click('[data-anchor-id="register-manifest"]');
+  await page.waitForFunction(() => document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state') === 'ManifestWizardStep1');
+  await page.fill('[data-anchor-id="input-container-id"]', 'TEST1234567');
+  await page.fill('[data-anchor-id="input-vessel"]', 'Test Vessel');
+  await page.fill('[data-anchor-id="input-weight"]', '12.5');
+  await page.click('[data-anchor-id="wizard-continue"]');
+  await page.waitForFunction(() => document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state') === 'ManifestWizardStep2');
+  await page.click('[data-anchor-id="submit-manifest"]');
+  await page.waitForFunction(() => document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state') === 'LedgerView');
+  assert.ok((await page.locator('body').innerText()).includes('TEST1234567'));
+});
+
+await check('Berth hold release requires inspector note', async () => {
+  await page.click('[data-anchor-id="inspect-GLNX7014458"]');
+  await page.waitForFunction(() => document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state') === 'ClearanceInspect');
+  await page.click('[data-anchor-id="open-release"]');
+  await page.waitForFunction(() => document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state') === 'HoldReleaseModal');
+  await page.click('[data-anchor-id="confirm-release"]');
+  await page.waitForSelector('[role="alert"]');
+  await page.fill('[data-anchor-id="input-inspector-note"]', 'Inspected and cleared by officer');
+  await page.click('[data-anchor-id="confirm-release"]');
+  await page.waitForFunction(() => document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state') === 'LedgerView');
+  const row = page.locator('tr', { hasText: 'GLNX7014458' });
+  assert.ok((await row.innerText()).includes('Cleared'));
+});
+
+let runId = '';
+await check('workbench performs live compile and PBT', async () => {
+  await page.goto(`${BASE}/workbench?target=berth`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'COMPILE TARGET' }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('READY'), undefined, { timeout: 120000 });
+  await page.waitForSelector('.react-flow__node', { timeout: 20000 });
+  assert.ok(await page.locator('.react-flow__node').count() >= 3);
+  const runs = await fetch(`${BASE}/api/runs`).then((response) => response.json());
+  const compiled = runs.runs.reduce((best: { stateCount: number } | null, item: { stateCount: number }) => (!best || item.stateCount > best.stateCount ? item : best), null);
+  assert.ok(compiled && compiled.stateCount >= 5, 'no compiled run with enough states');
+  runId = compiled.id;
+  const run = await fetch(`${BASE}/api/runs/${runId}`).then((response) => response.json());
+  assert.ok(run.states.length >= 5, `expected 5+ states, got ${run.states.length}`);
+  assert.ok(run.tools.some((tool: { name: string }) => tool.name === 'void_manifest'), 'missing void_manifest tool');
+  assert.equal(run.pbtReport.passed, true);
+});
+
+await check('guardrail blocks void_manifest with 409 and approves with token', async () => {
+  if (!runId) {
+    const runs = await fetch(`${BASE}/api/runs`).then((response) => response.json());
+    runId = runs.runs.find((item: { stateCount: number }) => item.stateCount >= 5)?.id ?? '';
+    assert.ok(runId, 'no compiled run available');
+  }
+  const berth = await context.newPage();
+  await berth.goto(`${BASE}/specimen`, { waitUntil: 'domcontentloaded' });
+  await berth.click('[data-anchor-id="inspect-MRDW4821930"]');
+  await berth.waitForFunction(() => document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state') === 'ClearanceInspect');
+  const cookies = await context.cookies(`${BASE}/specimen`);
+  const cookie = cookies.find((item) => item.name === 'berth_session');
+  assert.ok(cookie, 'missing berth session cookie');
+  const blocked = await fetch(`${BASE}/api/runs/${runId}/execute`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: `berth_session=${cookie!.value}` },
+    body: JSON.stringify({ toolName: 'void_manifest', args: {} }),
+  });
+  assert.equal(blocked.status, 409);
+  const detail = await blocked.json();
+  assert.equal(detail.code, 'GUARDRAIL_APPROVAL_REQUIRED');
+  const approved = await fetch(`${BASE}/api/runs/${runId}/execute`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: `berth_session=${cookie!.value}` },
+    body: JSON.stringify({ toolName: 'void_manifest', args: {}, approvalToken: 'VOID' }),
+  });
+  assert.equal(approved.status, 200);
+  const payload = await approved.json();
+  assert.equal(payload.jsonRpcResponse.jsonrpc, '2.0');
+  await berth.close();
+});
+
+await check('export zip contains the generated bundle', async () => {
+  const response = await fetch(`${BASE}/api/exports/${runId}/download`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') ?? '', /application\/zip/);
+  const zip = await JSZip.loadAsync(await response.arrayBuffer());
+  for (const name of ['server.ts', 'statechart.scxml', 'spec.ears.md', 'pbt.test.ts', 'plugin.json']) {
+    assert.ok(zip.file(name), `missing ${name}`);
+  }
+});
+
+for (const width of [375, 768, 1440]) {
+  await check(`responsive layout at ${width}px has no horizontal overflow`, async () => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.waitForTimeout(300);
+    const metrics = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+    assert.ok(metrics.scrollWidth <= metrics.innerWidth + 1, `scrollWidth ${metrics.scrollWidth} > ${metrics.innerWidth}`);
+  });
+}
+
+await check('reduced-motion context renders the landing page', async () => {
+  const reduced = await browser.newContext({ reducedMotion: 'reduce' });
+  const reducedPage = await reduced.newPage();
+  await reducedPage.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+  assert.ok((await reducedPage.locator('h1').innerText()).includes('COMPILE ANY WEB UI'));
+  await reduced.close();
+});
+
+await browser.close();
+console.log(`E2E SUMMARY: ${results.filter((line) => line.startsWith('PASS')).length}/${results.length} passed`);

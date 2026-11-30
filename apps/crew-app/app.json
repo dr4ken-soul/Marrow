@@ -1,0 +1,17 @@
+{
+  "name": "marrow-watcher",
+  "displayName": "Marrow Watcher",
+  "version": "1.0.0",
+  "description": "Scheduled target UI drift checks and Guardrail alerts for compiled Marrow targets.",
+  "entry": "ui/dist/index.mjs",
+  "ui": { "page": "ui/dist/index.mjs" },
+  "agents": ["agents/marrow-watcher.md"],
+  "permissions": ["network", "notifications", "storage"],
+  "cron": [
+    {
+      "name": "drift-check",
+      "schedule": "*/30 * * * *",
+      "handler": "backend/server.ts:driftCheck"
+    }
+  ]
+}

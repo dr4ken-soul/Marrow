@@ -1,0 +1,6 @@
+{
+  "name": "on-save-pbt",
+  "description": "Run fast-check PBT suite when core sources change",
+  "trigger": { "type": "fileEdited", "patterns": ["packages/core/src/**"] },
+  "action": { "type": "shell", "command": "npm run test --workspace @marrow/core" }
+}
