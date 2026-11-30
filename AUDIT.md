@@ -77,10 +77,10 @@ Decision: "editorial technical centered hero" on the existing near-black draftin
 
 ## 6. Hero hierarchy and self-guided dissector tour (latest user follow-up)
 
-- `FIXED` Supporting copy, both CTAs and the real reference-run line now appear at the top left of the hero rather than underneath the dissector.
+- `FIXED` Supporting copy, both CTAs and the real reference-run line now appear at the top left of the hero rather than underneath the dissector, with a viewport-relative negative offset that puts the text at the left edge on wide screens.
 - `FIXED` Headline width increased to a 64ch measure with explicit wide desktop line structure, so it no longer collapses into a narrow five-line column.
 - `FIXED` Dissector remains below and right-aligned, now capped at 1100px for a deliberate asymmetric composition.
-- `FIXED` A self-guided product tour advances the compiled state selection every 2.8 seconds. It pauses on hover/focus, stops permanently after a manual state choice, includes a keyboard-reachable Play/Pause control, shows a timed progress hairline, and does not autoplay with reduced motion.
+- `FIXED` A self-guided product tour advances the compiled state selection every 2.8 seconds. It pauses on hover/focus, stops permanently after a manual state choice, includes a keyboard-reachable Play/Pause control, shows a timed progress hairline, and does not autoplay with reduced motion. A synthetic crimson cursor now travels to the next pill, visibly presses it, then the selection changes; its movement is asserted in E2E.
 - `FIXED` B and C panels have their own staggered 200ms arrival transitions, border-color handoff and per-state tool-name transition whenever A changes. The active state marker uses `motion/react` layout animation.
 - `PASS` Verified with real browser assertions: the tour advances, pauses, and stays still under `prefers-reduced-motion`. Full E2E suite is 12/12.
 

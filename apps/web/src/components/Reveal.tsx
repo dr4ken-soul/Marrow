@@ -8,17 +8,20 @@ export function Reveal({
   delay = 0,
   y = 12,
   testId,
+  style,
 }: {
   children: React.ReactNode;
   className?: string;
   delay?: number;
   y?: number;
   testId?: string;
+  style?: React.CSSProperties;
 }) {
   const reduced = useReducedMotion();
   return (
     <motion.div
       className={className}
+      style={style}
       data-testid={testId}
       initial={{ opacity: 0, y: reduced ? 0 : y }}
       whileInView={{ opacity: 1, y: 0 }}

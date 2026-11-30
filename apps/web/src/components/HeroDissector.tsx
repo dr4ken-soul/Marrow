@@ -1,7 +1,7 @@
  'use client';
 
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface HeroStateDatum {
   id: string;
@@ -27,6 +27,19 @@ export function HeroDissector({ states, runId }: Props) {
   const [autoPlaying, setAutoPlaying] = useState(!reducedMotion);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [pressedIndex, setPressedIndex] = useState<number | null>(null);
+  const [cursor, setCursor] = useState({ x: 0, y: 0 });
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const pressTimer = useRef<number | undefined>(undefined);
+
+  const placeCursor = (index: number) => {
+    const button = buttonRefs.current[index];
+    if (!button) return;
+    setCursor({
+      x: button.offsetLeft + button.offsetWidth - 20,
+      y: button.offsetTop + button.offsetHeight / 2 - 7,
+    });
+  };
 
   useEffect(() => {
     if (selectedIndex >= states.length) setSelectedIndex(0);
@@ -37,12 +50,29 @@ export function HeroDissector({ states, runId }: Props) {
   }, [reducedMotion]);
 
   useEffect(() => {
+    placeCursor(selectedIndex);
+    const onResize = () => placeCursor(selectedIndex);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [selectedIndex, states.length]);
+
+  useEffect(() => {
     if (!autoPlaying || hovered || focused || reducedMotion || states.length < 2) return;
     const timer = window.setInterval(() => {
-      if (!document.hidden) setSelectedIndex((index) => (index + 1) % states.length);
+      if (document.hidden) return;
+      const next = (selectedIndex + 1) % states.length;
+      placeCursor(next);
+      setPressedIndex(next);
+      pressTimer.current = window.setTimeout(() => {
+        setSelectedIndex(next);
+        setPressedIndex(null);
+      }, 160);
     }, TOUR_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [autoPlaying, focused, hovered, reducedMotion, states.length]);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(pressTimer.current);
+    };
+  }, [autoPlaying, focused, hovered, reducedMotion, selectedIndex, states.length]);
 
   const selected = states[selectedIndex];
 
@@ -58,7 +88,9 @@ export function HeroDissector({ states, runId }: Props) {
   }
 
   const selectState = (index: number) => {
+    window.clearTimeout(pressTimer.current);
     setSelectedIndex(index);
+    setPressedIndex(null);
     setAutoPlaying(false);
   };
 
@@ -119,7 +151,17 @@ export function HeroDissector({ states, runId }: Props) {
         onKeyDown={onKeyDown}
         className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] md:grid-cols-3 md:divide-x md:divide-y-0"
       >
-        <div className="p-3">
+        <div className="relative p-3">
+          {autoPlaying && !hovered && !focused && !reducedMotion ? (
+            <motion.span
+              data-testid="tour-cursor"
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 z-30 h-3.5 w-3.5 rounded-full border-2 border-[var(--accent-crimson)] bg-[var(--accent-crimson-dim)] shadow-[0_0_12px_rgba(255,77,90,0.7)]"
+              initial={false}
+              animate={{ x: cursor.x, y: cursor.y, scale: pressedIndex === null ? 1 : 0.65 }}
+              transition={{ x: { duration: 0.2, ease: easeOut }, y: { duration: 0.2, ease: easeOut }, scale: { duration: 0.14 } }}
+            />
+          ) : null}
           <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
             <span>A. SCXML STATES</span>
             <span className="tabular-nums">{String(selectedIndex + 1).padStart(2, '0')} / {String(states.length).padStart(2, '0')}</span>
@@ -127,10 +169,11 @@ export function HeroDissector({ states, runId }: Props) {
           {states.map((state, index) => (
             <button
               key={state.id}
+              ref={(element) => { buttonRefs.current[index] = element; }}
               type="button"
               aria-pressed={index === selectedIndex}
               onClick={() => selectState(index)}
-              className={`relative mb-1.5 flex w-full items-center justify-between rounded-[var(--radius-xs)] border px-3 py-2 text-left font-mono text-xs transition-colors duration-200 ${
+              className={`relative mb-1.5 flex w-full items-center justify-between rounded-[var(--radius-xs)] border px-3 py-2 text-left font-mono text-xs transition-all duration-200 ${pressedIndex === index ? 'scale-[0.97]' : 'scale-100'} ${
                 index === selectedIndex
                   ? state.guarded
                     ? 'border-[var(--status-guard)]/50 bg-[var(--status-guard-dim)] text-[var(--status-guard)]'

@@ -63,7 +63,7 @@ export default async function LandingPage() {
         <div className="pointer-events-none absolute inset-0 z-5 drafting-grid opacity-70" />
 
         <div className="relative z-10 mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
-          <Reveal className="flex max-w-[46ch] flex-col items-start" y={8}>
+          <Reveal className="flex max-w-[46ch] flex-col items-start" style={{ marginLeft: 'min(0px, calc((1320px - 100vw) / 2))' }} y={8}>
             <p className="font-[var(--font-body)] text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
               Marrow extracts live ARIA trees with Playwright, compiles formal SCXML statecharts, fuzzes transitions with fast-check, and exports verified MCP tools for Kiro.
             </p>

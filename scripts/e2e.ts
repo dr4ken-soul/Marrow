@@ -41,7 +41,12 @@ await check('dissector auto-advances and pauses on request', async () => {
   await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('[data-testid="dissector-toolbar"]', { timeout: 20000 });
   const initial = await page.locator('[data-testid="dissector-toolbar"]').innerText();
+  const cursor = page.locator('[data-testid="tour-cursor"]');
+  assert.equal(await cursor.count(), 1, 'expected synthetic tour cursor');
+  const cursorBefore = await cursor.boundingBox();
   await page.waitForTimeout(3400);
+  const cursorAfter = await cursor.boundingBox();
+  assert.ok(cursorBefore && cursorAfter && cursorBefore.y !== cursorAfter.y, 'tour cursor did not move to the next state');
   const advanced = await page.locator('[data-testid="dissector-toolbar"]').innerText();
   assert.notEqual(initial, advanced, 'auto tour did not advance');
   await page.getByRole('button', { name: 'Pause automatic state tour' }).click();
