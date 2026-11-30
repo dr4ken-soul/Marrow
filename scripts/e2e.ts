@@ -24,6 +24,8 @@ const page = await context.newPage();
 await check('landing hero synchronizes state pills, ARIA anchor and MCP call', async () => {
   await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('[data-testid="dissector-toolbar"]', { timeout: 20000 });
+  const pause = page.getByRole('button', { name: 'Pause automatic state tour' });
+  if (await pause.count()) await pause.click();
   const before = await page.locator('[data-testid="dissector-toolbar"]').innerText();
   const pills = page.locator('[aria-label="Berth compiled states"] button');
   assert.ok(await pills.count() >= 2, 'expected compiled state pills');
@@ -33,6 +35,19 @@ await check('landing hero synchronizes state pills, ARIA anchor and MCP call', a
   assert.notEqual(before, after);
   assert.ok((await page.locator('[data-testid="hero-anchor"]').innerText()).length > 0);
   assert.ok((await page.locator('[data-testid="hero-tool"]').innerText()).length > 0);
+});
+
+await check('dissector auto-advances and pauses on request', async () => {
+  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForSelector('[data-testid="dissector-toolbar"]', { timeout: 20000 });
+  const initial = await page.locator('[data-testid="dissector-toolbar"]').innerText();
+  await page.waitForTimeout(3400);
+  const advanced = await page.locator('[data-testid="dissector-toolbar"]').innerText();
+  assert.notEqual(initial, advanced, 'auto tour did not advance');
+  await page.getByRole('button', { name: 'Pause automatic state tour' }).click();
+  const paused = await page.locator('[data-testid="dissector-toolbar"]').innerText();
+  await page.waitForTimeout(3200);
+  assert.equal(await page.locator('[data-testid="dissector-toolbar"]').innerText(), paused, 'paused tour still advanced');
 });
 
 await check('Berth register manifest wizard writes real DOM state', async () => {
@@ -155,6 +170,11 @@ await check('reduced-motion context renders the landing page', async () => {
   const reducedPage = await reduced.newPage();
   await reducedPage.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
   assert.ok((await reducedPage.locator('h1').innerText()).includes('COMPILE ANY WEB UI'));
+  await reducedPage.waitForSelector('[data-testid="dissector-toolbar"]', { timeout: 20000 });
+  assert.equal(await reducedPage.getByRole('button', { name: 'Play automatic state tour' }).count(), 1);
+  const reducedInitial = await reducedPage.locator('[data-testid="dissector-toolbar"]').innerText();
+  await reducedPage.waitForTimeout(3200);
+  assert.equal(await reducedPage.locator('[data-testid="dissector-toolbar"]').innerText(), reducedInitial, 'reduced-motion tour should not autoplay');
   await reduced.close();
 });
 

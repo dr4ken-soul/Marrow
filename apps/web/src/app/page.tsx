@@ -63,40 +63,41 @@ export default async function LandingPage() {
         <div className="pointer-events-none absolute inset-0 z-5 drafting-grid opacity-70" />
 
         <div className="relative z-10 mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
-          <Reveal className="mx-auto max-w-[34ch] text-center" y={10}>
+          <Reveal className="flex max-w-[46ch] flex-col items-start" y={8}>
+            <p className="font-[var(--font-body)] text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
+              Marrow extracts live ARIA trees with Playwright, compiles formal SCXML statecharts, fuzzes transitions with fast-check, and exports verified MCP tools for Kiro.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3.5">
+              <Link href="/workbench?target=berth" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent-crimson)] px-5 py-3 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#090A0C] transition-all duration-200 hover:bg-[#FF6873] hover:shadow-[0_0_24px_rgba(255,77,90,0.25)]">
+                INSPECT BERTH LIVE
+              </Link>
+              <Link href="/specimen" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-panel)] px-5 py-3 font-mono text-xs font-medium uppercase tracking-[0.14em] text-[var(--text-primary)] transition-colors duration-200 hover:border-[var(--text-primary)]/40">
+                VIEW TARGET PORTAL
+              </Link>
+            </div>
+            <p className="mt-4 font-mono text-[11px] text-[var(--text-muted)]">
+              {run ? `REFERENCE RUN ${run.id.slice(0, 8)} · ${run.states.length} STATES` : 'REFERENCE RUN PENDING'}
+            </p>
+          </Reveal>
+
+          <Reveal delay={0.05} className="mx-auto mt-12 w-full text-center lg:mt-14" y={10}>
             <span className="mb-5 inline-flex items-center gap-2 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-panel)]/90 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--status-verified)]">
               FORMAL STATECHART-TO-MCP COMPILER
             </span>
-            <h1 className="font-[var(--font-display)] text-[clamp(2.25rem,5vw,3.75rem)] font-bold uppercase leading-[1.02] tracking-[-0.045em] text-[var(--text-primary)]">
-              COMPILE ANY WEB UI INTO A{' '}
-              <span className="bg-gradient-to-r from-[var(--text-primary)] via-[var(--text-primary)] to-[var(--accent-crimson)] bg-clip-text text-transparent">
-                TYPED MCP SERVER.
+            <h1 className="mx-auto max-w-[64ch] font-[var(--font-display)] text-[clamp(2.15rem,4.6vw,4.25rem)] font-bold uppercase leading-[1.04] tracking-[-0.045em] text-[var(--text-primary)]">
+              <span className="lg:block">COMPILE ANY WEB UI</span>{' '}
+              <span className="lg:block">
+                INTO A{' '}
+                <span className="bg-gradient-to-r from-[var(--text-primary)] via-[var(--text-primary)] to-[var(--accent-crimson)] bg-clip-text text-transparent">
+                  TYPED MCP SERVER.
+                </span>
               </span>
             </h1>
           </Reveal>
 
-          <div className="mt-8 grid grid-cols-1 gap-10 lg:mt-10 lg:grid-cols-12 lg:items-start lg:gap-12">
-            <Reveal delay={0.06} className="flex flex-col items-start lg:col-span-4 lg:pt-6" y={10}>
-              <p className="max-w-[46ch] font-[var(--font-body)] text-base leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">
-                Marrow extracts live ARIA trees with Playwright, compiles formal SCXML statecharts, fuzzes transitions with fast-check, and exports verified MCP tools for Kiro.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                <Link href="/workbench?target=berth" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent-crimson)] px-5 py-3 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#090A0C] transition-all duration-200 hover:bg-[#FF6873] hover:shadow-[0_0_24px_rgba(255,77,90,0.25)]">
-                  INSPECT BERTH LIVE
-                </Link>
-                <Link href="/specimen" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-panel)] px-5 py-3 font-mono text-xs font-medium uppercase tracking-[0.14em] text-[var(--text-primary)] transition-colors duration-200 hover:border-[var(--text-primary)]/40">
-                  VIEW TARGET PORTAL
-                </Link>
-              </div>
-              <p className="mt-6 font-mono text-[11px] text-[var(--text-muted)]">
-                {run ? `REFERENCE RUN ${run.id.slice(0, 8)} · ${run.states.length} STATES` : 'REFERENCE RUN PENDING'}
-              </p>
-            </Reveal>
-
-            <Reveal delay={0.12} className="relative z-20 lg:col-span-7 lg:col-start-6" y={14}>
-              <HeroDissector states={heroStates} runId={runId} />
-            </Reveal>
-          </div>
+          <Reveal delay={0.1} className="relative z-20 mt-10 lg:ml-auto lg:mt-12 lg:max-w-[1100px]" y={14}>
+            <HeroDissector states={heroStates} runId={runId} />
+          </Reveal>
         </div>
       </section>
 

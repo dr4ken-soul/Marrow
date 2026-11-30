@@ -73,3 +73,17 @@ Style decision after 2026 research (sources checked this session):
 - https://interfaces.institute/primitives/motion/ (arrival motion 200-300ms with decelerating ease)
 
 Decision: "editorial technical centered hero" on the existing near-black drafting canvas. One focal typographic statement, one restrained crimson accent, the real compiled dissector as proof surface below it, and purpose-driven 160-220ms motion with reduced-motion fallbacks. No shader gradients, no letter-by-letter kinetic type, no parallax, and no invented metrics.
+
+
+## 6. Hero hierarchy and self-guided dissector tour (latest user follow-up)
+
+- `FIXED` Supporting copy, both CTAs and the real reference-run line now appear at the top left of the hero rather than underneath the dissector.
+- `FIXED` Headline width increased to a 64ch measure with explicit wide desktop line structure, so it no longer collapses into a narrow five-line column.
+- `FIXED` Dissector remains below and right-aligned, now capped at 1100px for a deliberate asymmetric composition.
+- `FIXED` A self-guided product tour advances the compiled state selection every 2.8 seconds. It pauses on hover/focus, stops permanently after a manual state choice, includes a keyboard-reachable Play/Pause control, shows a timed progress hairline, and does not autoplay with reduced motion.
+- `FIXED` B and C panels have their own staggered 200ms arrival transitions, border-color handoff and per-state tool-name transition whenever A changes. The active state marker uses `motion/react` layout animation.
+- `PASS` Verified with real browser assertions: the tour advances, pauses, and stays still under `prefers-reduced-motion`. Full E2E suite is 12/12.
+
+Motion research applied: autoplaying demos need a visible pause/stop control and a still frame for reduced-motion users. The tour uses real compiled run data, not a fabricated video or mock walkthrough.
+- https://arcanewiz.com/video-on-your-website/ (autoplay loop controls and reduced-motion poster behavior)
+- https://blanche.agency/en/blog/the-2026-agency-website-stack-motion-accessibility-and-performance-without-the-bloat (carousels need pause/next/previous controls and reduced-motion testing)

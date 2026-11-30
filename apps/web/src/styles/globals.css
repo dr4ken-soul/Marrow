@@ -63,6 +63,16 @@ html, body {
 @utility z-45 { z-index: 45; }
 @utility z-60 { z-index: 60; }
 
+
+@keyframes marrow-tour-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.tour-progress {
+  animation: marrow-tour-progress 2800ms linear 1;
+}
+
 @keyframes marrow-signal {
   from { stroke-dashoffset: 100; }
   to { stroke-dashoffset: 0; }
