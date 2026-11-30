@@ -49,10 +49,10 @@ export default async function LandingPage() {
             src="/assets/marrow-bg-prism-4x3.jpg"
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-center opacity-45"
+            className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-center opacity-45 brightness-[1.9] contrast-[1.05]"
           />
         </picture>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[var(--bg-canvas)]/90 via-[var(--bg-canvas)]/75 to-[var(--bg-canvas)]/95 lg:bg-gradient-to-r lg:from-[var(--bg-canvas)] lg:via-[var(--bg-canvas)]/82 lg:to-[var(--bg-canvas)]/55" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[var(--bg-canvas)]/90 via-[var(--bg-canvas)]/75 to-[var(--bg-canvas)]/95 lg:bg-gradient-to-r lg:from-[var(--bg-canvas)] lg:via-[var(--bg-canvas)]/82 lg:to-[var(--bg-canvas)]/35" />
         <div className="pointer-events-none absolute inset-0 z-5 drafting-grid opacity-70" />
         <div className="relative z-10 mx-auto grid max-w-[1320px] grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8">
           <div className="flex flex-col items-start lg:col-span-5">
@@ -163,9 +163,9 @@ export default async function LandingPage() {
       <section className="relative overflow-hidden py-20 lg:py-28 border-t border-[var(--border-subtle)]">
         <picture aria-hidden="true">
           <source media="(min-width: 1024px)" srcSet="/assets/marrow-bg-prism-16x9.jpg" />
-          <img src="/assets/marrow-bg-prism-4x3.jpg" alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-center opacity-30" />
+          <img src="/assets/marrow-bg-prism-4x3.jpg" alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-center opacity-30 brightness-[2.1]" />
         </picture>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,rgba(9,10,12,0.2),rgba(9,10,12,0.95)_75%)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,rgba(9,10,12,0.05),rgba(9,10,12,0.9)_75%)]" />
         <div className="relative z-10 mx-auto max-w-[1320px] px-4 text-center sm:px-6 lg:px-8">
           <h2 className="font-[var(--font-display)] text-3xl font-bold uppercase tracking-[-0.02em] sm:text-4xl">COMPILE YOUR FIRST API-LESS TARGET.</h2>
           <Link href="/workbench" className="mt-8 inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent-crimson)] px-5 py-3 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#090A0C]">

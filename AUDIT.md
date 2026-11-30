@@ -1,0 +1,58 @@
+# AUDIT.md — Marrow
+
+Item-by-item audit against `FRONTEND_SPEC.md`, `APP_BLUEPRINT.md` and `BUILD_GUIDE.md`, after the user challenged the background asset, motion and provider configuration.
+
+Status legend: `PASS`, `FIXED`, `PARTIAL`, `BLOCKED`, `NOT DONE`, `NOT VERIFIED`.
+
+## 1. Background asset (user complaint 1)
+
+- `PASS` Approved Unsplash prism source retained at repo root as `site-unsplash-com-dark-minimal-architect-3.jpg`.
+- `FIXED` Derived plates are tracked: `apps/web/public/assets/marrow-bg-prism-16x9.jpg` (1920x1080, composited on pure black, shifted right) and `marrow-bg-prism-4x3.jpg` (1600x1215). Verified visually: dark faceted prism, left negative space.
+- `FIXED` Hero uses `<picture>` with 16:9 desktop source at `opacity-45` plus the specified left-heavy gradient scrim. A CSS `brightness` filter and a lighter right-side scrim were added because the first rendered screenshot showed the low-contrast prism as effectively invisible. A follow-up screenshot confirms the facets are now faintly visible on the right while the headline keeps contrast.
+- `FIXED` Closing Action reuses the 16:9 plate at `opacity-30` with radial `#090A0C` scrim, with a brightness lift so the prism reads as an image rather than flat black.
+- `PASS` CSS 32px drafting-grid fallback and pure `#090A0C` canvas are present. No background is used in `/workbench` or `/specimen`.
+
+## 2. Full spec coverage (user complaint 2)
+
+### Gate ledger and design system
+- `PASS` Gates 0 to 7 implemented: name/identity, Frankenstein + Crew App + Demo, Surgical Drafting Dark tokens, unified TypeScript monorepo, landing flows, synchronized 3-pane bench, guardrail + live MCP, approved stock plate and wordmark-only branding.
+- `PASS` Google Fonts and Material Icons Outlined linked in `layout.tsx`. Tokens from §3.2 defined in `globals.css` and mapped into Tailwind v4 `@theme`.
+- `PASS` Z-index map implemented, including custom `z-45` and `z-60` utilities.
+- `PASS` Logo/favicon remain comment slots; no invented emblem. No emojis, Unicode icons, or `lucide-react` in UI source (verified by `scripts/audit.ts`).
+
+### Routes and screens
+- `PASS` `/` landing with hero dissector, problem comparison, 3-stage pipeline, live SQLite stats, closing action and footer.
+- `FIXED` `/workbench` telemetry bar, 56px icon rail, 3 panes, tabs, graph canvas, guardrail dialog. Zoom In, Zoom Out, Fit View and Prev/Next State controls now call `useReactFlow()` instead of being inert. ArrowLeft/ArrowRight step states on the focused canvas.
+- `FIXED` Pane 1 now draws the crimson active-anchor bounding box from the real Playwright `boundingBox` over the captured screenshot.
+- `FIXED` Hover preview on SCXML nodes shows the subtle `rgba(242,239,233,0.18)` border from §7.1.
+- `PASS` `/specimen` Berth implements LedgerView, ManifestWizardStep1/2, ClearanceInspect, HoldReleaseModal and guarded VoidManifestConfirm with ISO/tonnage/note/VOID validation and isolated `berth_session`.
+- `PASS` `/exports/[id]` file tree, code viewer, copy button and `.zip` download.
+- `PASS` `apps/crew-app` builds `ui/dist/index.mjs` with React and `@kirocrew/app-sdk` externalized; `app.json`, watcher agent and cron declared.
+
+### Pipeline and integrations
+- `PASS` Playwright ARIA extraction, deterministic locator building, SSRF guard, guarded destructive classifier, safe BFS probing, SCXML + EARS emission, fast-check PBT (>=100 runs), SQLite persistence, live MCP JSON-RPC execution with `approvalToken`, and export packager.
+- `FIXED` SSRF guard now also blocks `0.0.0.0`, IPv6 loopback/private ranges and URLs embedding credentials.
+- `PASS` Crawler uses isolated fresh Berth sessions; destructive controls are modelled as guarded edges and never clicked during probing.
+
+### Motion (user complaint 4)
+- `FIXED` SCXML edge signal pulse: animated `stroke-dashoffset`, red glow, 420ms mechanical easing, single-shot, with reduced-motion static fallback.
+- `FIXED` Inspector panel cross-swap: `motion/react` 160ms opacity/translate keyed on tab and `selectedStateId`.
+- `FIXED` Guardrail dialog open: 180ms scale/opacity keyframes on `.guardrail-dialog`.
+- `FIXED` Skeleton shimmer now renders on the telemetry status pill during crawl/fuzz states.
+- `PASS` `prefers-reduced-motion` freezes all animation globally.
+
+### Acceptance criteria
+- `PASS` Hero 3-way sync, live compile, guarded 409 trap, export bundle, Crew build, copy policy, responsive 375/768/1440 and reduced motion all verified by `scripts/e2e.ts` (10/10).
+- `PASS` `npm run verify` (typecheck, 12/12 core tests, all builds) and `scripts/audit.ts` (5/5).
+
+## 3. Provider override (user complaint 3)
+
+- `FIXED` The user explicitly chose Groq instead of Anthropic/OpenAI. `.env` and `.env.example` now use `LLM_PROVIDER`, `GROQ_API_KEY`, `GROQ_BASE_URL=https://api.groq.com/openai/v1` and `GROQ_MODEL=openai/gpt-oss-20b`.
+- `FIXED` `llmEnricher.ts` calls the Groq OpenAI-compatible chat completions endpoint with JSON mode and falls back deterministically when the key is blank.
+- `FIXED` `/api/health` reports `groqKeySet` and the active Groq model, never values.
+- `PASS` Model ID and key URL verified this session: `https://console.groq.com/docs/models`, `https://console.groq.com/keys`. Attached spec documents were left verbatim; this file records the user's override.
+
+## 4. Remaining blockers
+
+- `BLOCKED` Durable production persistence. Vercel gives serverless functions an ephemeral `/tmp` SQLite file, so compiled runs do not survive cold starts. A hosted database URL plus a small persistence adapter is required for durable production runs. Local persistence is verified and working.
+- `NOT VERIFIED` Full production crawl depth: the Vercel browser runtime launches and compiles, but a cold-start fetch can exceed external 30s tooling timeouts while the serverless Chromium pack is downloaded. Local E2E exercises the same code path end to end.

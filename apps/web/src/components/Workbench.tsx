@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Background,
@@ -8,6 +9,8 @@ import {
   Handle,
   Position,
   ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeProps,
@@ -26,8 +29,13 @@ interface GuardInfo {
 
 function StateNode({ data, selected }: NodeProps) {
   const payload = data as { label: string; role: string; guarded: boolean };
+  const [hovered, setHovered] = useState(false);
   return (
-    <div className={`min-w-[172px] rounded-[var(--radius-md)] border px-3.5 py-2.5 ${selected ? 'border-[var(--accent-crimson)] bg-[var(--bg-elevated)] shadow-[0_0_0_1px_var(--accent-crimson)]' : payload.guarded ? 'border-[var(--status-guard)] bg-[var(--bg-panel)]' : 'border-[var(--border-default)] bg-[var(--bg-panel)]'}`}>
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className={`min-w-[172px] rounded-[var(--radius-md)] border px-3.5 py-2.5 ${selected ? 'border-[var(--accent-crimson)] bg-[var(--bg-elevated)] shadow-[0_0_0_1px_var(--accent-crimson)]' : hovered ? 'border-[rgba(242,239,233,0.18)] bg-[var(--bg-panel)]' : payload.guarded ? 'border-[var(--status-guard)] bg-[var(--bg-panel)]' : 'border-[var(--border-default)] bg-[var(--bg-panel)]'}`}
+    >
       <Handle type="target" position={Position.Left} />
       <div className="font-mono text-xs text-[var(--text-primary)]">{payload.label}</div>
       <div className="mt-1 text-[11px] text-[var(--text-secondary)]">{payload.role}</div>
@@ -38,6 +46,33 @@ function StateNode({ data, selected }: NodeProps) {
 }
 
 const nodeTypes = { stateNode: StateNode };
+
+function GraphToolbar({ ids, selectedStateId, onSelect }: {
+  ids: string[];
+  selectedStateId: string;
+  onSelect: (id: string) => void;
+}) {
+  const flow = useReactFlow();
+  const step = (delta: number) => {
+    const index = ids.indexOf(selectedStateId);
+    if (ids.length) onSelect(ids[(index + delta + ids.length) % ids.length] ?? '');
+  };
+  return (
+    <div className="z-20 flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] p-2">
+      {[
+        { label: 'Zoom In', action: () => void flow.zoomIn({ duration: 160 }) },
+        { label: 'Zoom Out', action: () => void flow.zoomOut({ duration: 160 }) },
+        { label: 'Fit View', action: () => void flow.fitView({ duration: 160 }) },
+        { label: 'Prev State', action: () => step(-1) },
+        { label: 'Next State', action: () => step(1) },
+      ].map((item) => (
+        <button key={item.label} type="button" aria-label={item.label} onClick={item.action} className="rounded border border-[var(--border-default)] px-2 py-1 font-mono text-[10px] text-[var(--text-secondary)]">
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function Workbench() {
   const router = useRouter();
@@ -168,7 +203,11 @@ export function Workbench() {
         <button type="submit" disabled={status === 'COMPILING'} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-crimson)] px-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#090A0C] hover:bg-[#FF6873] disabled:opacity-50 transition-colors">
           COMPILE TARGET
         </button>
-        <span aria-live="polite" className="font-mono text-[11px] text-[var(--status-verified)]">{status}</span>
+        <span aria-live="polite" className="font-mono text-[11px] text-[var(--status-verified)]">
+          {status === 'COMPILING' || status === 'FUZZING_PBT'
+            ? <span className="skeleton-shimmer inline-block rounded px-2 py-1 text-[var(--text-secondary)]">{status}</span>
+            : status}
+        </span>
       </form>
 
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12">
@@ -185,10 +224,27 @@ export function Workbench() {
               <div className="relative m-2 border border-[var(--border-subtle)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={selected.screenshotDataUrl} alt={`Captured state ${selected.id}`} className="w-full" />
-                {selected.ariaAnchors.find((anchor) => anchor.id === tools.find((tool) => tool.fromStateId === selected.id)?.anchorId)?.boundingBox ? null : null}
+                {(() => {
+                  const activeId = tools.find((tool) => tool.fromStateId === selected.id)?.anchorId
+                    ?? selected.ariaAnchors[0]?.id;
+                  const box = selected.ariaAnchors.find((anchor) => anchor.id === activeId)?.boundingBox;
+                  if (!box) return null;
+                  return (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute border-2 border-[var(--accent-crimson)] shadow-[0_0_0_1px_rgba(255,77,90,0.3)]"
+                      style={{
+                        left: `${(box.x / 1280) * 100}%`,
+                        top: `${(box.y / 800) * 100}%`,
+                        width: `${(box.width / 1280) * 100}%`,
+                        height: `${(box.height / 800) * 100}%`,
+                      }}
+                    />
+                  );
+                })()}
               </div>
             ) : null}
-            <div className="min-h-0 flex-1 overflow-y-auto p-2 font-mono text-[11px]">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 font-mono text-[11px]">
               {(selected?.ariaAnchors ?? []).map((anchor) => (
                 <button
                   key={anchor.id}
@@ -204,30 +260,25 @@ export function Workbench() {
           </div>
 
           <div className={`${mobilePane === 'graph' ? 'flex' : 'hidden'} lg:flex relative min-h-[380px] flex-1 flex-col bg-[var(--bg-canvas)] drafting-grid lg:col-span-5`}>
-            <div className="z-20 flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] p-2">
-              {['Zoom In', 'Zoom Out', 'Fit View', 'Prev State', 'Next State'].map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-label={label}
-                  onClick={() => {
-                    const ids = run?.states.map((state) => state.id) ?? [];
-                    const index = ids.indexOf(selectedStateId);
-                    if (label === 'Prev State') selectState(ids[(index - 1 + ids.length) % ids.length] ?? '');
-                    if (label === 'Next State') selectState(ids[(index + 1) % ids.length] ?? '');
-                  }}
-                  className="rounded border border-[var(--border-default)] px-2 py-1 font-mono text-[10px] text-[var(--text-secondary)]"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="min-h-[340px] flex-1">
-              <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={(_, node) => selectState(node.id)} fitView>
-                <Background color="var(--grid-line)" gap={32} />
-                <Controls />
-              </ReactFlow>
-            </div>
+            <ReactFlowProvider>
+              <GraphToolbar ids={run?.states.map((state) => state.id) ?? []} selectedStateId={selectedStateId} onSelect={selectState} />
+              <div
+                className="min-h-[340px] flex-1"
+                tabIndex={0}
+                aria-label="SCXML statechart canvas"
+                onKeyDown={(event) => {
+                  const ids = run?.states.map((state) => state.id) ?? [];
+                  const index = ids.indexOf(selectedStateId);
+                  if (event.key === 'ArrowRight') selectState(ids[(index + 1) % ids.length] ?? '');
+                  if (event.key === 'ArrowLeft') selectState(ids[(index - 1 + ids.length) % ids.length] ?? '');
+                }}
+              >
+                <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={(_, node) => selectState(node.id)} fitView>
+                  <Background color="var(--grid-line)" gap={32} />
+                  <Controls />
+                </ReactFlow>
+              </div>
+            </ReactFlowProvider>
           </div>
 
           <div className={`${mobilePane === 'mcp' ? 'flex' : 'hidden'} lg:flex min-h-0 flex-col border-t border-[var(--border-subtle)] lg:border-t-0 lg:border-l bg-[var(--bg-panel)] overflow-hidden lg:col-span-4`}>
@@ -246,7 +297,7 @@ export function Workbench() {
                 <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`flex-1 px-2 py-2 font-mono text-[10px] uppercase ${tab === id ? 'text-[var(--accent-crimson)]' : 'text-[var(--text-secondary)]'}`}>{label}</button>
               ))}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            <motion.div key={`${tab}-${selectedStateId}`} initial={{ opacity: 0.7, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: 'easeOut' }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
               {tab === 'tools' ? (
                 <div>
                   {tools.map((tool) => (
@@ -291,14 +342,14 @@ export function Workbench() {
                   ) : null}
                 </div>
               ) : null}
-            </div>
+            </motion.div>
           </div>
         </div>
       </div>
 
       {error ? <div role="alert" className="fixed bottom-4 left-4 z-60 max-w-md border border-[var(--status-error)] bg-[var(--bg-surface)] p-3 font-mono text-xs">{error}</div> : null}
 
-      <dialog open={guard !== null} className="fixed inset-0 z-50 m-auto max-w-md rounded-[var(--radius-md)] border border-[var(--status-guard)]/60 bg-[var(--bg-surface)] p-6 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/75">
+      <dialog open={guard !== null} className="guardrail-dialog fixed inset-0 z-50 m-auto max-w-md rounded-[var(--radius-md)] border border-[var(--status-guard)]/60 bg-[var(--bg-surface)] p-6 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/75">
         <h2 className="font-mono text-sm uppercase tracking-[0.12em] text-[var(--status-guard)]">GUARDRAIL INTERCEPTOR</h2>
         <p className="mt-3 font-mono text-xs">Tool: {guard?.toolName}</p>
         <p className="mt-1 font-mono text-xs">Selector: {guard?.selector}</p>

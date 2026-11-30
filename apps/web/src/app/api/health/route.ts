@@ -6,9 +6,8 @@ export async function GET() {
   return NextResponse.json({
     status: 'ok',
     provider: process.env.LLM_PROVIDER ?? 'none',
-    anthropicKeySet: Boolean(process.env.ANTHROPIC_API_KEY),
-    openaiKeySet: Boolean(process.env.OPENAI_API_KEY),
-    awsRegionSet: Boolean(process.env.AWS_REGION),
+    groqKeySet: Boolean(process.env.GROQ_API_KEY),
+    groqModel: process.env.GROQ_MODEL ?? 'openai/gpt-oss-20b',
     databaseConfigured: Boolean(process.env.MARROW_DB_PATH),
     specimenOriginConfigured: Boolean(process.env.MARROW_SPECIMEN_ORIGIN),
     vercelRuntime: Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_REGION),

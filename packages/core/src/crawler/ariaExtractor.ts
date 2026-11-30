@@ -16,11 +16,21 @@ export function validateTargetUrl(input: string): URL {
     throw new Error(`Unsupported protocol: ${url.protocol}`);
   }
   const specimenOrigin = process.env.MARROW_SPECIMEN_ORIGIN ?? 'http://localhost:3000';
-  if (url.origin !== specimenOrigin && PRIVATE_IPV4.test(url.hostname)) {
+  const blockedHost =
+    PRIVATE_IPV4.test(url.hostname)
+    || url.hostname === '0.0.0.0'
+    || url.hostname === '::1'
+    || url.hostname === '[::1]'
+    || url.hostname.startsWith('fc')
+    || url.hostname.startsWith('fd');
+  if (url.origin !== specimenOrigin && blockedHost) {
     throw new Error(`Blocked private or metadata address: ${url.hostname}`);
   }
-  if (url.hostname === 'localhost' && url.origin !== specimenOrigin) {
+  if ((url.hostname === 'localhost' || url.hostname.endsWith('.localhost')) && url.origin !== specimenOrigin) {
     throw new Error('Blocked localhost address');
+  }
+  if (url.username || url.password) {
+    throw new Error('Credentials in target URL are not allowed');
   }
   return url;
 }
