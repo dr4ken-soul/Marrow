@@ -39,11 +39,12 @@ Status legend: `PASS`, `FIXED`, `PARTIAL`, `BLOCKED`, `NOT DONE`, `NOT VERIFIED`
 - `FIXED` Inspector panel cross-swap: `motion/react` 160ms opacity/translate keyed on tab and `selectedStateId`.
 - `FIXED` Guardrail dialog open: 180ms scale/opacity keyframes on `.guardrail-dialog`.
 - `FIXED` Skeleton shimmer now renders on the telemetry status pill during crawl/fuzz states.
-- `PASS` `prefers-reduced-motion` freezes all animation globally.
+- `FIXED` Section-level motion added: 220ms arrival-style scroll reveals (once per element), 420ms stat counters animated from real SQLite values, 200ms card hover feedback and top hairline draw on pipeline cards, and a subtle CTA glow/scale. Every animation has a job (orient, reveal, confirm, focus) rather than decoration. Verified by the new E2E check: a below-fold section has opacity < 1 before scroll and > 0.95 after entry, and a stat counter settles on a real non-zero value.
+- `PASS` `prefers-reduced-motion` freezes all animation globally; `useReducedMotion()` also removes translation and counter animation in the React components.
 
 ### Acceptance criteria
 - `PASS` Hero 3-way sync, live compile, guarded 409 trap, export bundle, Crew build, copy policy, responsive 375/768/1440 and reduced motion all verified by `scripts/e2e.ts` (10/10).
-- `PASS` `npm run verify` (typecheck, 12/12 core tests, all builds) and `scripts/audit.ts` (5/5).
+- `PASS` `npm run verify` (typecheck, 12/12 core tests, all builds) and `scripts/audit.ts` (5/5). Browser E2E is now 11/11 after adding a scroll-reveal and stat-counter animation check.
 
 ## 3. Provider override (user complaint 3)
 
@@ -56,3 +57,19 @@ Status legend: `PASS`, `FIXED`, `PARTIAL`, `BLOCKED`, `NOT DONE`, `NOT VERIFIED`
 
 - `BLOCKED` Durable production persistence. Vercel gives serverless functions an ephemeral `/tmp` SQLite file, so compiled runs do not survive cold starts. A hosted database URL plus a small persistence adapter is required for durable production runs. Local persistence is verified and working.
 - `NOT VERIFIED` Full production crawl depth: the Vercel browser runtime launches and compiles, but a cold-start fetch can exceed external 30s tooling timeouts while the serverless Chromium pack is downloaded. Local E2E exercises the same code path end to end.
+
+
+## 5. Landing composition redesign (user follow-up)
+
+- `FIXED` Headline is now centered across the hero, above the visual background, using an oversized editorial technical type scale (`clamp(2.25rem, 5vw, 3.75rem)`, tight tracking) with only the final word in Marrow Crimson. No kinetic type loop or parallax.
+- `FIXED` Subheadline and the two CTAs remain on the left edge, with a slightly tighter 46ch measure.
+- `FIXED` The dissector panel sits lower and to the right of the centered headline instead of competing side by side with it.
+- `FIXED` Guard states now show the real incoming guarded tool and approval requirement instead of the placeholder `inspect_state` / `0 actionable anchors` copy.
+
+Style decision after 2026 research (sources checked this session):
+- https://www.saasframe.io/blog/saas-landing-page-statistics (centered typographic hero is the dominant developer-tool pattern, 55% of sampled pages; product visual below)
+- https://www.aydesign.ai/blog/saas-landing-page-design-trends-2026 (interactive product-first hero, editorial typography, intentional vertical rhythm)
+- https://www.monotonomo.com/journal/motion-budget-fast-sites-2026/ (every animation has a job, scroll reveals fire once, reduced motion mandatory)
+- https://interfaces.institute/primitives/motion/ (arrival motion 200-300ms with decelerating ease)
+
+Decision: "editorial technical centered hero" on the existing near-black drafting canvas. One focal typographic statement, one restrained crimson accent, the real compiled dissector as proof surface below it, and purpose-driven 160-220ms motion with reduced-motion fallbacks. No shader gradients, no letter-by-letter kinetic type, no parallax, and no invented metrics.

@@ -77,7 +77,7 @@ export function HeroDissector({ states, runId }: Props) {
                   : 'border-transparent bg-[var(--bg-canvas)]/60 text-[var(--text-secondary)] hover:border-[var(--border-default)]'
               }`}
             >
-              <span>{state.id}</span>
+              <span>{state.id}{state.guarded ? ' [GUARDED]' : ''}</span>
               {state.guarded ? <span aria-hidden="true" className="material-icons-outlined text-[16px]">shield</span> : null}
             </button>
           ))}

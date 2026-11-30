@@ -124,6 +124,22 @@ await check('export zip contains the generated bundle', async () => {
   }
 });
 
+await check('scroll reveal animates sections and stat counters settle on real values', async () => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  const proof = page.locator('[data-testid="reveal-proof"]');
+  const before = Number(await proof.evaluate((element) => getComputedStyle(element).opacity));
+  assert.ok(before < 1, `expected hidden reveal before scroll, got ${before}`);
+  await proof.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  const after = Number(await proof.evaluate((element) => getComputedStyle(element).opacity));
+  assert.ok(after > 0.95, `expected revealed section after scroll, got ${after}`);
+  const stat = page.locator('[data-testid="stat-counter"]').first();
+  await stat.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(700);
+  assert.ok(Number(await stat.innerText()) > 0, 'expected real stat counter value');
+});
+
 for (const width of [375, 768, 1440]) {
   await check(`responsive layout at ${width}px has no horizontal overflow`, async () => {
     await page.setViewportSize({ width, height: 900 });
