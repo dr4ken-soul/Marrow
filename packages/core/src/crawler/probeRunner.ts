@@ -24,8 +24,14 @@ function titleFromMarker(marker: string, hash: string): string {
     .trim() || `State ${hash.slice(0, 6)}`;
 }
 
-async function replay(browser: Browser, url: string, path: string[], cookie?: CrawlOptions['sessionCookie']) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+async function replay(
+  browser: Browser,
+  url: string,
+  path: string[],
+  cookie?: CrawlOptions['sessionCookie'],
+  sharedContext?: Awaited<ReturnType<Browser['newContext']>>,
+) {
+  const context = sharedContext ?? await browser.newContext({ viewport: { width: 1280, height: 800 } });
   if (cookie) await context.addCookies([cookie]);
   const page = await context.newPage();
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
@@ -36,7 +42,7 @@ async function replay(browser: Browser, url: string, path: string[], cookie?: Cr
       await page.waitForTimeout(120);
     }
   }
-  return { context, page };
+  return { context, page, owned: !sharedContext };
 }
 
 export async function crawlTarget(targetUrl: string, options: CrawlOptions = {}): Promise<CrawlResult> {
@@ -53,6 +59,7 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
   const makeCookie = (): CrawlOptions['sessionCookie'] => effectiveCookie
     ? { ...effectiveCookie, value: randomUUID() }
     : undefined;
+  const sharedContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const states: ObservedState[] = [];
   const edges: ObservedEdge[] = [];
   const known = new Map<string, string>();
@@ -62,7 +69,7 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
   try {
     while (queue.length > 0 && states.length < maxStates) {
       const item = queue.shift()!;
-      const { context, page } = await replay(browser, url.toString(), item.path, makeCookie());
+      const { context, page } = await replay(browser, url.toString(), item.path, makeCookie(), sharedContext);
       try {
         const { hash, marker } = await extractDomStateHash(page);
         const anchors: AriaAnchor[] = await extractAriaAnchors(page);
@@ -125,7 +132,7 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
           const nextPath = [...item.path, anchor.id];
           let probe: Awaited<ReturnType<typeof replay>> | null = null;
           try {
-            probe = await replay(browser, url.toString(), nextPath, makeCookie());
+            probe = await replay(browser, url.toString(), nextPath, makeCookie(), sharedContext);
           } catch {
             continue;
           }
@@ -163,15 +170,18 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
               });
             }
           } finally {
-            await probe!.context.close().catch(() => undefined);
+            if (probe!.owned) await probe!.context.close().catch(() => undefined);
+            else await probe!.page.close().catch(() => undefined);
           }
         }
       } finally {
-        await context.close().catch(() => undefined);
+        if (context !== sharedContext) await context.close().catch(() => undefined);
+        else await page.close().catch(() => undefined);
       }
     }
   } finally {
-    await browser.close();
+    await sharedContext.close().catch(() => undefined);
+    await browser.close().catch(() => undefined);
   }
 
   return {

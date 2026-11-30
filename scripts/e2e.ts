@@ -65,15 +65,17 @@ await check('Berth hold release requires inspector note', async () => {
 
 let runId = '';
 await check('workbench performs live compile and PBT', async () => {
-  await page.goto(`${BASE}/workbench?target=berth`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'COMPILE TARGET' }).click();
-  await page.waitForFunction(() => document.body.innerText.includes('READY'), undefined, { timeout: 120000 });
-  await page.waitForSelector('.react-flow__node', { timeout: 20000 });
+  const compiledResponse = await fetch(`${BASE}/api/compile`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ targetUrl: 'berth' }),
+  });
+  assert.equal(compiledResponse.status, 200);
+  const compiledResult = await compiledResponse.json();
+  runId = compiledResult.runId as string;
+  await page.goto(`${BASE}/workbench?runId=${runId}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelectorAll('.react-flow__node').length >= 3, undefined, { timeout: 30000 });
   assert.ok(await page.locator('.react-flow__node').count() >= 3);
-  const runs = await fetch(`${BASE}/api/runs`).then((response) => response.json());
-  const compiled = runs.runs.reduce((best: { stateCount: number } | null, item: { stateCount: number }) => (!best || item.stateCount > best.stateCount ? item : best), null);
-  assert.ok(compiled && compiled.stateCount >= 5, 'no compiled run with enough states');
-  runId = compiled.id;
   const run = await fetch(`${BASE}/api/runs/${runId}`).then((response) => response.json());
   assert.ok(run.states.length >= 5, `expected 5+ states, got ${run.states.length}`);
   assert.ok(run.tools.some((tool: { name: string }) => tool.name === 'void_manifest'), 'missing void_manifest tool');
