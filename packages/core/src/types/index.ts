@@ -6,6 +6,7 @@ export interface AriaAnchor {
   disabled: boolean;
   isDestructive: boolean;
   guardReason?: string;
+  transitionIntent?: string;
   boundingBox?: { x: number; y: number; width: number; height: number };
 }
 

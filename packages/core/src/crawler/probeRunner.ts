@@ -85,7 +85,16 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
 
         if (item.depth >= maxDepth) continue;
 
-        for (const anchor of anchors) {
+        const declared = anchors.some((anchor) => anchor.transitionIntent);
+        const seenIntent = new Set<string>();
+        const candidates = (declared ? anchors.filter((anchor) => anchor.transitionIntent) : anchors)
+          .filter((anchor) => {
+            const key = anchor.transitionIntent ?? anchor.name;
+            if (seenIntent.has(key)) return false;
+            seenIntent.add(key);
+            return true;
+          });
+        for (const anchor of candidates) {
           if (anchor.disabled) continue;
           if (anchor.isDestructive) {
             const guardedId = `${uniqueId}_Guard`;
