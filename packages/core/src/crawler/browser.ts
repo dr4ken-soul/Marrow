@@ -3,7 +3,9 @@ import { chromium, type Browser } from 'playwright';
 export async function launchBrowser(): Promise<Browser> {
   if (process.env.VERCEL) {
     const { default: serverlessChromium } = await import('@sparticuz/chromium');
-    const executablePath = await serverlessChromium.executablePath();
+    const packUrl = process.env.CHROMIUM_PACK_URL
+      ?? 'https://github.com/Sparticuz/chromium/releases/download/v137.0.1/chromium-v137.0.1-pack.x64.tar';
+    const executablePath = await serverlessChromium.executablePath(packUrl);
     return chromium.launch({
       args: [...serverlessChromium.args, '--no-sandbox', '--disable-dev-shm-usage'],
       executablePath,
