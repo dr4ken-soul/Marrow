@@ -27,8 +27,13 @@ async function request<T>(path: string, init: RequestInit = {}, prefer?: string)
     const detail = (await response.text()).slice(0, 240);
     throw new Error(`Supabase request failed (${response.status}): ${detail}`);
   }
-  if (response.status === 204) return undefined as T;
-  return await response.json() as T;
+  const text = await response.text();
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(`Supabase returned invalid JSON (${response.status})`);
+  }
 }
 
 function summary(run: CompiledRun): CompiledRunSummary {
