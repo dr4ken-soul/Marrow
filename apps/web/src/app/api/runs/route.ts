@@ -6,7 +6,7 @@ export const maxDuration = 300;
 
 export async function GET(request: NextRequest) {
   let seedError: string | undefined;
-  if (!listRuns(20).some((summary) => summary.stateCount >= 5)) {
+  if (!(await listRuns(20)).some((summary) => summary.stateCount >= 5)) {
     const origin = process.env.MARROW_SPECIMEN_ORIGIN || request.nextUrl.origin;
     try {
       await compileTarget(`${origin.replace(/\/$/, '')}/specimen`);
@@ -14,5 +14,5 @@ export async function GET(request: NextRequest) {
       seedError = error instanceof Error ? error.message : 'Seed compile failed';
     }
   }
-  return NextResponse.json({ runs: listRuns(), seedError });
+  return NextResponse.json({ runs: await listRuns(), seedError });
 }

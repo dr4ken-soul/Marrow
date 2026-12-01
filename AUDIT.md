@@ -55,7 +55,7 @@ Status legend: `PASS`, `FIXED`, `PARTIAL`, `BLOCKED`, `NOT DONE`, `NOT VERIFIED`
 
 ## 4. Remaining blockers
 
-- `BLOCKED` Durable production persistence. Vercel gives serverless functions an ephemeral `/tmp` SQLite file, so compiled runs do not survive cold starts. A hosted database URL plus a small persistence adapter is required for durable production runs. Local persistence is verified and working.
+- `PARTIAL` Durable production persistence now has a Supabase Postgres adapter with an automatic local SQLite fallback. The migration and two-request persistence selftest are implemented, and local SQLite verification still passes. Live Supabase verification remains blocked until the user supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` and runs `supabase/migrations/001_marrow.sql`.
 - `NOT VERIFIED` Full production crawl depth: the Vercel browser runtime launches and compiles, but a cold-start fetch can exceed external 30s tooling timeouts while the serverless Chromium pack is downloaded. Local E2E exercises the same code path end to end.
 
 
@@ -87,3 +87,14 @@ Decision: "editorial technical centered hero" on the existing near-black draftin
 Motion research applied: autoplaying demos need a visible pause/stop control and a still frame for reduced-motion users. The tour uses real compiled run data, not a fabricated video or mock walkthrough.
 - https://arcanewiz.com/video-on-your-website/ (autoplay loop controls and reduced-motion poster behavior)
 - https://blanche.agency/en/blog/the-2026-agency-website-stack-motion-accessibility-and-performance-without-the-bloat (carousels need pause/next/previous controls and reduced-motion testing)
+
+
+## 7. Supabase persistence implementation
+
+- `FIXED` All store operations now have an async boundary. `packages/core/src/db/sqliteStore.ts` selects Supabase when both credentials are present, otherwise it uses the existing local SQLite store.
+- `FIXED` Runs, summaries, stats, Berth sessions/manifests/templates, and Crew events have PostgREST implementations in `supabaseStore.ts`.
+- `FIXED` `supabase/migrations/001_marrow.sql` creates the five tables, indexes, RLS defaults, and service-role Data API grants.
+- `FIXED` `/api/health` reports `supabaseConfigured` without exposing values.
+- `FIXED` `/api/health/persistence` and the production selftest perform a real POST-then-GET persistence round trip.
+- `PASS` Local SQLite fallback remains fully verified: typecheck, builds, 12/12 core tests, 5/5 policy audit, and 12/12 browser E2E.
+- `NOT VERIFIED` Live Supabase behavior. This requires the user's project URL, secret key, and one SQL migration run. No credential has been invented.

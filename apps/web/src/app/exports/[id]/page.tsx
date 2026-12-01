@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ExportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const run = getRun(id);
+  const run = await getRun(id);
   if (!run) notFound();
   return (
     <main className="min-h-screen bg-[var(--bg-canvas)]">

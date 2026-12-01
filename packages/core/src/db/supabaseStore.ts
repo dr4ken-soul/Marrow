@@ -1,0 +1,223 @@
+import { randomUUID } from 'node:crypto';
+import { BERTH_BASELINE } from '../crawler/guardrail.ts';
+import type {
+  BerthManifest,
+  BerthState,
+  CompiledRun,
+  CompiledRunSummary,
+  CrewEvent,
+} from '../types/index.ts';
+
+const baseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+export function supabaseConfigured(): boolean {
+  return Boolean(baseUrl && serviceKey);
+}
+
+async function request<T>(path: string, init: RequestInit = {}, prefer?: string): Promise<T> {
+  if (!baseUrl || !serviceKey) throw new Error('Supabase is not configured');
+  const headers = new Headers(init.headers);
+  headers.set('apikey', serviceKey);
+  headers.set('authorization', `Bearer ${serviceKey}`);
+  headers.set('content-type', 'application/json');
+  if (prefer) headers.set('prefer', prefer);
+  const response = await fetch(`${baseUrl}/rest/v1/${path}`, { ...init, headers });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 240);
+    throw new Error(`Supabase request failed (${response.status}): ${detail}`);
+  }
+  if (response.status === 204) return undefined as T;
+  return await response.json() as T;
+}
+
+function summary(run: CompiledRun): CompiledRunSummary {
+  return {
+    id: run.id,
+    targetUrl: run.targetUrl,
+    targetName: run.targetName,
+    status: run.status,
+    stateCount: run.states.length,
+    transitionCount: run.transitions.length,
+    guardedCount: run.transitions.filter((transition) => transition.requiresApproval).length,
+    pbtPassed: run.pbtReport ? run.pbtReport.passed : null,
+    createdAt: run.createdAt,
+  };
+}
+
+export async function saveRun(run: CompiledRun): Promise<CompiledRun> {
+  await request('runs?on_conflict=id', {
+    method: 'POST',
+    body: JSON.stringify([{
+      id: run.id,
+      target_url: run.targetUrl,
+      target_name: run.targetName,
+      status: run.status,
+      payload: run,
+      created_at: run.createdAt,
+    }]),
+  }, 'resolution=merge-duplicates,return=minimal');
+  return run;
+}
+
+export async function getRun(id: string): Promise<CompiledRun | null> {
+  const rows = await request<Array<{ payload: CompiledRun }>>(
+    `runs?id=eq.${encodeURIComponent(id)}&select=payload&limit=1`,
+  );
+  return rows[0]?.payload ?? null;
+}
+
+export async function listRuns(limit = 50): Promise<CompiledRunSummary[]> {
+  const rows = await request<Array<{ payload: CompiledRun }>>(
+    `runs?select=payload&order=created_at.desc&limit=${limit}`,
+  );
+  return rows.map((row) => summary(row.payload));
+}
+
+export interface MarrowStats {
+  targetsCompiled: number;
+  scxmlTransitionsVerified: number;
+  pbtCasesExecuted: number;
+  guardedActionsFlagged: number;
+}
+
+export async function getStats(): Promise<MarrowStats> {
+  const rows = await request<Array<{ payload: CompiledRun }>>('runs?select=payload');
+  const runs = rows.map((row) => row.payload);
+  return {
+    targetsCompiled: runs.length,
+    scxmlTransitionsVerified: runs.reduce((sum, run) => sum + run.transitions.length, 0),
+    pbtCasesExecuted: runs.reduce((sum, run) => sum + (run.pbtReport?.runsExecuted ?? 0), 0),
+    guardedActionsFlagged: runs.reduce(
+      (sum, run) => sum + run.transitions.filter((transition) => transition.requiresApproval).length,
+      0,
+    ),
+  };
+}
+
+async function ensureTemplates(): Promise<void> {
+  const rows = await request<Array<{ container_id: string }>>('berth_templates?select=container_id&limit=1');
+  if (rows.length > 0) return;
+  await request('berth_templates', {
+    method: 'POST',
+    body: JSON.stringify(BERTH_BASELINE.map((manifest) => ({ container_id: manifest.containerId, payload: manifest }))),
+  }, 'resolution=ignore-duplicates,return=minimal');
+}
+
+async function loadManifests(sessionId: string): Promise<BerthManifest[]> {
+  const rows = await request<Array<{ payload: BerthManifest }>>(
+    `berth_manifests?session_id=eq.${encodeURIComponent(sessionId)}&select=payload&order=container_id.asc`,
+  );
+  if (rows.length > 0) return rows.map((row) => row.payload);
+
+  await ensureTemplates();
+  const templates = await request<Array<{ payload: BerthManifest }>>('berth_templates?select=payload');
+  if (templates.length > 0) {
+    await request('berth_manifests', {
+      method: 'POST',
+      body: JSON.stringify(templates.map((row) => ({
+        session_id: sessionId,
+        container_id: row.payload.containerId,
+        payload: row.payload,
+      }))),
+    }, 'resolution=ignore-duplicates,return=minimal');
+  }
+  return templates.map((row) => row.payload);
+}
+
+export async function getBerthState(sessionId: string): Promise<BerthState> {
+  const rows = await request<Array<Record<string, unknown>>>(
+    `berth_sessions?session_id=eq.${encodeURIComponent(sessionId)}&select=*&limit=1`,
+  );
+  const row = rows[0];
+  if (!row) return createBerthSession(sessionId);
+  return {
+    sessionId,
+    manifests: await loadManifests(sessionId),
+    activeStateId: String(row.active_state_id ?? 'LedgerView'),
+    selectedContainerId: row.selected_container_id ? String(row.selected_container_id) : undefined,
+    draft: (row.draft ?? undefined) as BerthState['draft'],
+    updatedAt: String(row.updated_at ?? new Date().toISOString()),
+  };
+}
+
+export async function createBerthSession(sessionId: string = randomUUID()): Promise<BerthState> {
+  await request('berth_sessions?on_conflict=session_id', {
+    method: 'POST',
+    body: JSON.stringify([{
+      session_id: sessionId,
+      active_state_id: 'LedgerView',
+      selected_container_id: null,
+      draft: null,
+      updated_at: new Date().toISOString(),
+    }]),
+  }, 'resolution=ignore-duplicates,return=minimal');
+  await loadManifests(sessionId);
+  return getBerthState(sessionId);
+}
+
+export async function updateBerthState(state: BerthState): Promise<BerthState> {
+  await request(`berth_sessions?session_id=eq.${encodeURIComponent(state.sessionId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      active_state_id: state.activeStateId,
+      selected_container_id: state.selectedContainerId ?? null,
+      draft: state.draft ?? null,
+      updated_at: new Date().toISOString(),
+    }),
+  }, 'return=minimal');
+  await request(`berth_manifests?session_id=eq.${encodeURIComponent(state.sessionId)}`, { method: 'DELETE' }, 'return=minimal');
+  if (state.manifests.length > 0) {
+    await request('berth_manifests', {
+      method: 'POST',
+      body: JSON.stringify(state.manifests.map((manifest) => ({
+        session_id: state.sessionId,
+        container_id: manifest.containerId,
+        payload: manifest,
+      }))),
+    }, 'return=minimal');
+  }
+  return getBerthState(state.sessionId);
+}
+
+export async function resetBerthState(sessionId: string): Promise<BerthState> {
+  await request(`berth_manifests?session_id=eq.${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, 'return=minimal');
+  await request(`berth_sessions?session_id=eq.${encodeURIComponent(sessionId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      active_state_id: 'LedgerView',
+      selected_container_id: null,
+      draft: null,
+      updated_at: new Date().toISOString(),
+    }),
+  }, 'return=minimal');
+  return getBerthState(sessionId);
+}
+
+export async function appendCrewEvent(event: Omit<CrewEvent, 'id' | 'createdAt'>): Promise<CrewEvent> {
+  const full: CrewEvent = { ...event, id: randomUUID(), createdAt: new Date().toISOString() };
+  await request('crew_events', {
+    method: 'POST',
+    body: JSON.stringify([{
+      id: full.id,
+      run_id: full.runId,
+      kind: full.kind,
+      message: full.message,
+      created_at: full.createdAt,
+    }]),
+  }, 'return=minimal');
+  return full;
+}
+
+export async function listCrewEvents(limit = 50): Promise<CrewEvent[]> {
+  const rows = await request<Array<Record<string, string>>>(
+    `crew_events?select=*&order=created_at.desc&limit=${limit}`,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    runId: row.run_id,
+    kind: row.kind as CrewEvent['kind'],
+    message: row.message,
+    createdAt: row.created_at,
+  }));
+}

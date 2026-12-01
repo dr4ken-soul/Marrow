@@ -6,7 +6,7 @@ export const maxDuration = 300;
 
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const run = getRun(id);
+  const run = await getRun(id);
   if (!run) return NextResponse.json({ error: 'Run not found' }, { status: 404 });
 
   const body = (await request.json()) as {

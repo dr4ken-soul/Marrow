@@ -8,12 +8,12 @@ export interface DriftReport {
 }
 
 export async function driftCheck(): Promise<DriftReport> {
-  const runs = listRuns();
-  const stats = getStats();
+  const runs = await listRuns();
+  const stats = await getStats();
   let alerts = 0;
   for (const run of runs) {
     if (run.guardedCount > 0) {
-      appendCrewEvent({
+      await appendCrewEvent({
         runId: run.id,
         kind: 'guardrail_alert',
         message: `${run.guardedCount} guarded transition(s) require human approval`,

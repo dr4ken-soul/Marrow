@@ -24,7 +24,7 @@ async function sessionId(): Promise<string> {
 export async function getSessionState(): Promise<BerthState | null> {
   const store = await cookies();
   const id = store.get(COOKIE_NAME)?.value;
-  return id ? getBerthState(id) : null;
+  return id ? await getBerthState(id) : null;
 }
 
 export async function ensureSessionAction(): Promise<void> {
@@ -48,7 +48,7 @@ export type BerthIntent =
   | 'cancel';
 
 export async function berthAction(intent: BerthIntent, payload: Record<string, string> = {}): Promise<BerthState> {
-  const state = getBerthState(await sessionId());
+  const state = await getBerthState(await sessionId());
   const selected = state.manifests.find((manifest) => manifest.containerId === payload.containerId);
 
   switch (intent) {

@@ -9,7 +9,7 @@ import { compileTarget, getRun, getStats, listRuns } from '@marrow/core';
 export const dynamic = 'force-dynamic';
 
 async function ensureReferenceRun() {
-  const existing = listRuns(20).find((summary) => summary.stateCount >= 5);
+  const existing = (await listRuns(20)).find((summary) => summary.stateCount >= 5);
   if (existing) return existing.id;
   const requestHeaders = await headers();
   const protocol = requestHeaders.get('x-forwarded-proto') ?? 'http';
@@ -24,8 +24,8 @@ async function ensureReferenceRun() {
 
 export default async function LandingPage() {
   const runId = await ensureReferenceRun();
-  const stats = getStats();
-  const run = runId ? getRun(runId) : null;
+  const stats = await getStats();
+  const run = runId ? await getRun(runId) : null;
 
   const heroStates: HeroStateDatum[] = (run?.states ?? []).slice(0, 6).map((state) => {
     const guarded = state.id.endsWith('_Guard');

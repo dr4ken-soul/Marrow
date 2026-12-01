@@ -12,5 +12,6 @@ export async function GET() {
     specimenOriginConfigured: Boolean(process.env.MARROW_SPECIMEN_ORIGIN),
     vercelRuntime: Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_REGION),
     serverlessBrowserConfigured: process.env.MARROW_SERVERLESS_BROWSER === '1',
+    supabaseConfigured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
   });
 }

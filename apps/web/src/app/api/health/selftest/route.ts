@@ -16,6 +16,18 @@ export async function GET(request: Request) {
       checks[path] = 0;
     }
   }
-  const passed = Object.values(checks).every((status) => status === 200);
-  return NextResponse.json({ passed, checks });
+  let persistencePassed = false;
+  try {
+    const created = await fetch(`${origin}/api/health/persistence`, { method: 'POST' });
+    const body = await created.json() as { sessionId?: string };
+    if (created.status === 200 && body.sessionId) {
+      const read = await fetch(`${origin}/api/health/persistence?sessionId=${encodeURIComponent(body.sessionId)}`);
+      const persisted = await read.json() as { found?: boolean; manifestCount?: number };
+      persistencePassed = read.status === 200 && persisted.found === true && (persisted.manifestCount ?? 0) > 0;
+    }
+  } catch {
+    persistencePassed = false;
+  }
+  const passed = Object.values(checks).every((status) => status === 200) && persistencePassed;
+  return NextResponse.json({ passed, checks, persistencePassed });
 }

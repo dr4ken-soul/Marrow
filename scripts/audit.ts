@@ -5,19 +5,19 @@ import { resolve } from 'node:path';
 import { getRun, listRuns, emitFiles } from '@marrow/core';
 
 const checks: string[] = [];
-function check(name: string, fn: () => void) {
-  try { fn(); checks.push(`PASS ${name}`); console.log(`PASS ${name}`); }
+async function check(name: string, fn: () => void | Promise<void>) {
+  try { await fn(); checks.push(`PASS ${name}`); console.log(`PASS ${name}`); }
   catch (error) { checks.push(`FAIL ${name}`); console.error(`FAIL ${name}`, error); process.exitCode = 1; }
 }
 
 const gitignore = readFileSync('.gitignore', 'utf8');
-check('.kiro is not ignored', () => assert.ok(!/(^|\n)\/?\.kiro/.test(gitignore)));
-check('.env is ignored and example is allowed', () => {
+await check('.kiro is not ignored', () => assert.ok(!/(^|\n)\/?\.kiro/.test(gitignore)));
+await check('.env is ignored and example is allowed', () => {
   assert.match(gitignore, /^\.env$/m);
   assert.match(gitignore, /!\*\*\/\.env\.example/);
 });
 
-check('no em dashes in UI source', () => {
+await check('no em dashes in UI source', () => {
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
     const path = resolve(dir, name);
     return statSync(path).isDirectory() ? walk(path) : path.endsWith('.tsx') ? [path] : [];
@@ -26,7 +26,7 @@ check('no em dashes in UI source', () => {
   assert.deepEqual(offenders, []);
 });
 
-check('no lucide-react or emoji in application source', () => {
+await check('no lucide-react or emoji in application source', () => {
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
     const path = resolve(dir, name);
     return statSync(path).isDirectory() ? walk(path) : /\.(ts|tsx)$/.test(path) ? [path] : [];
@@ -39,10 +39,10 @@ check('no lucide-react or emoji in application source', () => {
   assert.deepEqual(offenders, []);
 });
 
-check('generated MCP server typechecks with tsc --noEmit', () => {
-  const summary = listRuns(1)[0];
+await check('generated MCP server typechecks with tsc --noEmit', async () => {
+  const summary = (await listRuns(1))[0];
   assert.ok(summary, 'no compiled run available');
-  const run = getRun(summary.id)!;
+  const run = (await getRun(summary.id))!;
   const files = emitFiles(run);
   const dir = resolve('.audit/export');
   mkdirSync(dir, { recursive: true });
