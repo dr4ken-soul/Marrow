@@ -192,7 +192,8 @@ export function Workbench() {
       <form onSubmit={compile} className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-panel)] px-3 sm:px-4 z-30">
         <span className="font-mono text-xs font-semibold uppercase tracking-[0.24em]">MARROW</span>
         <input
-          type="url"
+          type="text"
+          inputMode="url"
           aria-label="Target web app URL"
           value={target}
           onChange={(event) => setTarget(event.target.value)}
