@@ -55,7 +55,7 @@ Status legend: `PASS`, `FIXED`, `PARTIAL`, `BLOCKED`, `NOT DONE`, `NOT VERIFIED`
 
 ## 4. Remaining blockers
 
-- `PARTIAL` Durable production persistence now has a Supabase Postgres adapter with an automatic local SQLite fallback. The migration and two-request persistence selftest are implemented, and local SQLite verification still passes. Live Supabase verification remains blocked until the user supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` and runs `supabase/migrations/001_marrow.sql`.
+- `PASS` Durable production persistence is now live on Supabase Postgres. The user supplied the project URL and server-side secret, ran the migration, and redeployed. Live `/api/health` reports `supabaseConfigured: true`; live `/api/health/selftest` returns `passed: true` and `persistencePassed: true` after a real POST-then-GET session round trip.
 - `NOT VERIFIED` Full production crawl depth: the Vercel browser runtime launches and compiles, but a cold-start fetch can exceed external 30s tooling timeouts while the serverless Chromium pack is downloaded. Local E2E exercises the same code path end to end.
 
 
@@ -97,4 +97,4 @@ Motion research applied: autoplaying demos need a visible pause/stop control and
 - `FIXED` `/api/health` reports `supabaseConfigured` without exposing values.
 - `FIXED` `/api/health/persistence` and the production selftest perform a real POST-then-GET persistence round trip.
 - `PASS` Local SQLite fallback remains fully verified: typecheck, builds, 12/12 core tests, 5/5 policy audit, and 12/12 browser E2E.
-- `NOT VERIFIED` Live Supabase behavior. This requires the user's project URL, secret key, and one SQL migration run. No credential has been invented.
+- `PASS` Live Supabase behavior verified on 2026-12-01. Fixed empty PostgREST write responses first (`00b78a575e53a4b159ab4bca3aed29ef9babc9cc`), then confirmed the production selftest end to end. No secret was printed or committed.
