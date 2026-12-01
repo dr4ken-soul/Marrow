@@ -15,7 +15,7 @@ async function ensureReferenceRun() {
   const protocol = requestHeaders.get('x-forwarded-proto') ?? 'http';
   const host = requestHeaders.get('host') ?? 'localhost:3000';
   try {
-    const run = await compileTarget(`${protocol}://${host}/specimen`);
+    const run = await compileTarget(`${protocol}://${host}/specimen`, { maxDepth: 2 });
     return run.id;
   } catch {
     return null;

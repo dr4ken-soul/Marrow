@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   if (!(await listRuns(20)).some((summary) => summary.stateCount >= 5)) {
     const origin = process.env.MARROW_SPECIMEN_ORIGIN || request.nextUrl.origin;
     try {
-      await compileTarget(`${origin.replace(/\/$/, '')}/specimen`);
+      await compileTarget(`${origin.replace(/\/$/, '')}/specimen`, { maxDepth: 2 });
     } catch (error) {
       seedError = error instanceof Error ? error.message : 'Seed compile failed';
     }

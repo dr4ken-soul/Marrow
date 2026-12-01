@@ -34,12 +34,13 @@ async function replay(
   const context = sharedContext ?? await browser.newContext({ viewport: { width: 1280, height: 800 } });
   if (cookie) await context.addCookies([cookie]);
   const page = await context.newPage();
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+  await page.waitForSelector('body', { timeout: 15000 });
   for (const anchorId of path) {
     const target = page.locator(`[data-anchor-id="${anchorId}"]`).first();
     if (await target.count()) {
       await target.click({ timeout: 4000 }).catch(() => undefined);
-      await page.waitForTimeout(120);
+      await page.waitForTimeout(600);
     }
   }
   return { context, page, owned: !sharedContext };

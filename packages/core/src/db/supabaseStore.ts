@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { request as httpRequest, type IncomingMessage } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { BERTH_BASELINE } from '../crawler/guardrail.ts';
 import type {
   BerthManifest,
@@ -22,17 +24,31 @@ async function request<T>(path: string, init: RequestInit = {}, prefer?: string)
   headers.set('authorization', `Bearer ${serviceKey}`);
   headers.set('content-type', 'application/json');
   if (prefer) headers.set('prefer', prefer);
-  const response = await fetch(`${baseUrl}/rest/v1/${path}`, { ...init, headers });
-  if (!response.ok) {
-    const detail = (await response.text()).slice(0, 240);
-    throw new Error(`Supabase request failed (${response.status}): ${detail}`);
+  const target = new URL(`${baseUrl}/rest/v1/${path}`);
+  const { status, text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const transport = target.protocol === 'https:' ? httpsRequest : httpRequest;
+    const req = (transport as typeof httpRequest)(target, {
+      method: init.method ?? 'GET',
+      headers: Object.fromEntries(headers.entries()),
+    }, (response: IncomingMessage) => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk: string) => { body += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode ?? 0, text: body }));
+    });
+    req.on('error', reject);
+    req.setTimeout(20000, () => req.destroy(new Error('Supabase request timed out')));
+    if (init.body) req.write(String(init.body));
+    req.end();
+  });
+  if (status < 200 || status >= 300) {
+    throw new Error(`Supabase request failed (${status}): ${text.slice(0, 240)}`);
   }
-  const text = await response.text();
   if (!text) return undefined as T;
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new Error(`Supabase returned invalid JSON (${response.status})`);
+    throw new Error(`Supabase returned invalid JSON (${status})`);
   }
 }
 
@@ -103,7 +119,7 @@ export async function getStats(): Promise<MarrowStats> {
 async function ensureTemplates(): Promise<void> {
   const rows = await request<Array<{ container_id: string }>>('berth_templates?select=container_id&limit=1');
   if (rows.length > 0) return;
-  await request('berth_templates', {
+  await request('berth_templates?on_conflict=container_id', {
     method: 'POST',
     body: JSON.stringify(BERTH_BASELINE.map((manifest) => ({ container_id: manifest.containerId, payload: manifest }))),
   }, 'resolution=ignore-duplicates,return=minimal');
@@ -118,7 +134,7 @@ async function loadManifests(sessionId: string): Promise<BerthManifest[]> {
   await ensureTemplates();
   const templates = await request<Array<{ payload: BerthManifest }>>('berth_templates?select=payload');
   if (templates.length > 0) {
-    await request('berth_manifests', {
+    await request('berth_manifests?on_conflict=session_id,container_id', {
       method: 'POST',
       body: JSON.stringify(templates.map((row) => ({
         session_id: sessionId,

@@ -61,13 +61,14 @@ export async function executeLiveTool(input: ExecuteInput): Promise<ExecuteResul
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     if (input.sessionCookie) await context.addCookies([input.sessionCookie]);
     const page = await context.newPage();
-    await page.goto(input.run.targetUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await page.goto(input.run.targetUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.waitForSelector('body', { timeout: 15000 });
     const locator = page.locator(tool.locator).first();
     if (await locator.count() === 0) {
       throw new Error(`Anchor not found on live page: ${tool.locator}`);
     }
     await locator.click({ timeout: 8000 });
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(600);
     const image = await page.screenshot({ type: 'jpeg', quality: 40 });
     const response = {
       jsonrpc: '2.0',

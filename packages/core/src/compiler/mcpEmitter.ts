@@ -73,7 +73,7 @@ import { z } from 'zod';
 const TARGET_URL = ${JSON.stringify(run.targetUrl)};
 type Graph = {
   states: Array<{ id: string; isInitial: boolean; isFinal: boolean }>;
-  transitions: Array<{ id: string; fromStateId: string; toStateId: string; event: string; requiresApproval: boolean; anchorId: string; mcpToolName: string }>;
+  transitions: Array<{ id: string; fromStateId: string; toStateId: string; event: string; requiresApproval: boolean; anchorId: string; mcpToolName: string; guard?: string }>;
 };
 const GRAPH: Graph = ${js(graph)};
 

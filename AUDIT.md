@@ -98,3 +98,13 @@ Motion research applied: autoplaying demos need a visible pause/stop control and
 - `FIXED` `/api/health/persistence` and the production selftest perform a real POST-then-GET persistence round trip.
 - `PASS` Local SQLite fallback remains fully verified: typecheck, builds, 12/12 core tests, 5/5 policy audit, and 12/12 browser E2E.
 - `PASS` Live Supabase behavior verified on 2026-12-01. Fixed empty PostgREST write responses first (`00b78a575e53a4b159ab4bca3aed29ef9babc9cc`), then confirmed the production selftest end to end. No secret was printed or committed.
+
+
+## 8. Groq and Supabase live integration verification
+
+- `PASS` Vercel production environment pulled locally without printing values, then local-only URL/browser overrides applied. Secrets remain ignored by Git.
+- `PASS` Direct live Groq call succeeds with `openai/gpt-oss-20b`: `scripts/live-verify.ts` returns `mode: "llm"` and no error.
+- `PASS` Direct live Supabase session create/read/update/reset passes with four baseline manifests.
+- `PASS` Full browser E2E with both live integrations enabled is 12/12 after three transport/probe fixes: explicit PostgREST conflict targets, a `node:http`/`node:https` transport instead of the hanging fetch path, and a 600ms post-click settle for remote server actions.
+- `PASS` Generated export typecheck remains clean after including the optional SCXML guard field.
+- `NOT VERIFIED` A full cold-start production crawl still needs a final remote check; local live-provider verification does not prove Vercel cold-start timing.
