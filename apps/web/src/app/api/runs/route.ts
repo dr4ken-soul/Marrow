@@ -14,5 +14,5 @@ export async function GET(request: NextRequest) {
       seedError = error instanceof Error ? error.message : 'Seed compile failed';
     }
   }
-  return NextResponse.json({ runs: await listRuns(), seedError });
+  return NextResponse.json({ runs: await listRuns(), seedError }, { headers: { 'access-control-allow-origin': '*' } });
 }

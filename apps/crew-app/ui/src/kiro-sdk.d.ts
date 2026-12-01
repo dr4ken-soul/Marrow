@@ -1,6 +1,6 @@
 declare module '@kirocrew/app-sdk' {
   export function useAppApi(): { get<T = unknown>(path: string): Promise<T> };
-  export function useAppEvents(onEvent: (event: { type: string; payload?: unknown }) => void): void;
+  export function useAppEvents(event: string, onEvent: (event: { type: string; payload?: unknown }) => void): void;
   export function useTheme(): { mode: string };
   export function useNotify(): { notify(message: string): void };
   export function useNavBadge(count: number): void;

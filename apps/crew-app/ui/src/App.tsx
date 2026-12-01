@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAppApi, useAppEvents, useNavBadge, useNotify } from '@kirocrew/app-sdk';
+import { useAppEvents, useNavBadge } from '@kirocrew/app-sdk';
 import { PageHeader, StatCard, Card, CardTitle, Badge, Btn, EmptyState } from '@kirocrew/app-sdk/ui';
 
 interface RunSummary {
@@ -11,26 +11,32 @@ interface RunSummary {
   guardedCount: number;
 }
 
+const MARROW_API_URL = 'https://marrow-iota.vercel.app';
+
 export default function App() {
-  const api = useAppApi();
-  const notify = useNotify();
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState(0);
+  const [lastEvent, setLastEvent] = useState('');
   const [error, setError] = useState('');
   useNavBadge(pendingApprovals);
 
-  useAppEvents((event) => {
-    if (event.type === 'guardrail_alert') setPendingApprovals((count) => count + 1);
-    if (event.type === 'notification') notify.notify('Marrow drift check complete');
+  useAppEvents('guardrail_alert', () => {
+    setPendingApprovals((count) => count + 1);
+    setLastEvent('Guardrail approval required');
+  });
+  useAppEvents('notification', () => {
+    setLastEvent('Marrow drift check complete');
   });
 
   const load = async () => {
     try {
-      const data = await api.get<{ runs: RunSummary[] }>('/api/runs');
+      const response = await fetch(`${MARROW_API_URL}/api/runs`);
+      if (!response.ok) throw new Error(`Marrow returned ${response.status}`);
+      const data = await response.json() as { runs: RunSummary[] };
       setRuns(data.runs ?? []);
       setError('');
-    } catch {
-      setError('Could not load compiled runs');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load compiled runs');
     }
   };
 
@@ -59,6 +65,7 @@ export default function App() {
           ))}
         </ul>
       )}
+      {lastEvent ? <p role="status">{lastEvent}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       <Btn onClick={() => void load()}>Refresh</Btn>
     </Card>

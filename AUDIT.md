@@ -108,3 +108,11 @@ Motion research applied: autoplaying demos need a visible pause/stop control and
 - `PASS` Full browser E2E with both live integrations enabled is 12/12 after three transport/probe fixes: explicit PostgREST conflict targets, a `node:http`/`node:https` transport instead of the hanging fetch path, and a 600ms post-click settle for remote server actions.
 - `PASS` Generated export typecheck remains clean after including the optional SCXML guard field.
 - `NOT VERIFIED` A full cold-start production crawl still needs a final remote check; local live-provider verification does not prove Vercel cold-start timing.
+
+
+## 9. Crew host packaging correction
+
+- `FIXED` `app.json` now follows the current official Crew manifest schema: JSON agent, skill directory, `ui.entry`, `ui.pages`, `crons`, and object-shaped permissions.
+- `FIXED` `ui/dist/index.mjs` is explicitly un-ignored and committed so Crew can install from the Git repository without a host-side build step.
+- `FIXED` Dashboard events use the current `useAppEvents(eventName, callback)` signature. The dashboard fetches the public Marrow `/api/runs` endpoint directly, with CORS enabled on that read-only endpoint.
+- `NOT VERIFIED` Actual installation and rendering inside Kiro Crew. The package is ready for the user to install with the documented `kirocrew app install` flow; no Crew gateway exists in this sandbox.

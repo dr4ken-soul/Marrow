@@ -7,6 +7,8 @@ node_modules/
 .next/
 out/
 dist/
+!apps/crew-app/ui/dist/
+!apps/crew-app/ui/dist/index.mjs
 *.tsbuildinfo
 
 # Local environment and credentials
