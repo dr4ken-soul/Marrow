@@ -19,6 +19,7 @@ export async function POST(request: NextRequest) {
     const run = await compileTarget(targetUrl, { maxDepth: body.maxDepth ?? 3 });
     return NextResponse.json({ runId: run.id, status: run.status });
   } catch (error) {
+    console.error('[marrow] compile failed', error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Compile failed' },
       { status: 400 },

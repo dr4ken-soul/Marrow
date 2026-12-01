@@ -67,8 +67,23 @@ export async function executeLiveTool(input: ExecuteInput): Promise<ExecuteResul
     if (await locator.count() === 0) {
       throw new Error(`Anchor not found on live page: ${tool.locator}`);
     }
+    const before = await page.evaluate(() => {
+      const marker = document.querySelector('[data-berth-state]');
+      return marker ? marker.getAttribute('data-berth-state') : null;
+    });
     await locator.click({ timeout: 8000 });
-    await page.waitForTimeout(600);
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => undefined);
+    if (before) {
+      await page.waitForFunction(
+        (previous) => {
+          const current = document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state');
+          return current !== undefined && current !== previous;
+        },
+        before,
+        { timeout: 12000 },
+      ).catch(() => undefined);
+    }
+    await page.waitForTimeout(300);
     const image = await page.screenshot({ type: 'jpeg', quality: 40 });
     const response = {
       jsonrpc: '2.0',

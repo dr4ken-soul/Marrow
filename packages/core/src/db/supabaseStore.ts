@@ -242,3 +242,16 @@ export async function listCrewEvents(limit = 50): Promise<CrewEvent[]> {
     createdAt: row.created_at,
   }));
 }
+
+export async function resetBerthSessionState(sessionId: string): Promise<BerthState> {
+  await request(`berth_sessions?session_id=eq.${encodeURIComponent(sessionId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      active_state_id: 'LedgerView',
+      selected_container_id: null,
+      draft: null,
+      updated_at: new Date().toISOString(),
+    }),
+  }, 'return=minimal');
+  return getBerthState(sessionId);
+}

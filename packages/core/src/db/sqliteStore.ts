@@ -54,3 +54,9 @@ export async function appendCrewEvent(event: Omit<CrewEvent, 'id' | 'createdAt'>
 export async function listCrewEvents(limit = 50): Promise<CrewEvent[]> {
   return persistenceMode() === 'supabase' ? remote.listCrewEvents(limit) : local.listCrewEvents(limit);
 }
+
+export async function resetBerthSessionState(sessionId: string): Promise<BerthState> {
+  return persistenceMode() === 'supabase'
+    ? remote.resetBerthSessionState(sessionId)
+    : local.resetBerthSessionState(sessionId);
+}

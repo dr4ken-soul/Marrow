@@ -39,7 +39,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
           <span>BERTH SPECIMEN TARGET · DOM-ONLY PORTAL</span>
           <button
             type="button"
-            data-anchor-id="reset-berth" data-transition="reset-berth"
+            data-anchor-id="reset-berth" data-transition="reset-berth" data-probe="false"
             onClick={() => startTransition(async () => { await resetBerth(); router.refresh(); })}
             className="rounded border border-[#a9b5c3] bg-white px-2 py-1 hover:bg-[#f8fafc]"
           >
@@ -56,7 +56,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
           </div>
           <button
             type="button"
-            data-anchor-id="register-manifest" data-transition="open-register"
+            data-anchor-id="register-manifest" data-transition="open-register" data-next-state="ManifestWizardStep1"
             onClick={() => dispatch('open-register')}
             className="rounded-sm bg-[#25496b] px-4 py-2 font-mono text-xs uppercase tracking-[0.1em] text-white hover:bg-[#1b3957]"
           >
@@ -106,7 +106,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
                   <td className="px-3 py-2">
                     <button
                       type="button"
-                      data-anchor-id={`inspect-${manifest.containerId}`} data-transition={`inspect-${manifest.status.toLowerCase()}`}
+                      data-anchor-id={`inspect-${manifest.containerId}`} data-transition={`inspect-${manifest.status.toLowerCase()}`} data-next-state="ClearanceInspect"
                       onClick={() => { setForm((old) => ({ ...old, inspectorNote: '', confirmation: '' })); dispatch('inspect', { containerId: manifest.containerId }); }}
                       className="text-[#1b4f83] underline"
                     >
@@ -136,16 +136,16 @@ export function BerthPortal({ state }: { state: BerthState }) {
                   <input data-anchor-id="input-weight" type="number" value={form.weightTons} onChange={(event) => setForm({ ...form, weightTons: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
                 </label>
                 <div className="mt-2 flex justify-end gap-2">
-                  <button type="button" data-anchor-id="cancel" data-transition="cancel" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
-                  <button type="button" data-anchor-id="wizard-continue" data-transition="wizard-continue" onClick={() => dispatch('wizard-continue', form)} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Continue</button>
+                  <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
+                  <button type="button" data-anchor-id="wizard-continue" data-transition="wizard-continue" data-next-state="ManifestWizardStep2" onClick={() => dispatch('wizard-continue', form)} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Continue</button>
                 </div>
               </div>
             ) : (
               <div className="mt-5">
                 <p className="font-mono text-sm">Confirm {state.draft?.containerId} on {state.draft?.vessel}, {state.draft?.weightTons} tons.</p>
                 <div className="mt-5 flex justify-end gap-2">
-                  <button type="button" data-anchor-id="cancel" data-transition="cancel" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
-                  <button type="button" data-anchor-id="submit-manifest" data-transition="submit-manifest" onClick={() => dispatch('submit-manifest')} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Submit Manifest</button>
+                  <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
+                  <button type="button" data-anchor-id="submit-manifest" data-transition="submit-manifest" data-next-state="LedgerView" onClick={() => dispatch('submit-manifest')} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Submit Manifest</button>
                 </div>
               </div>
             )}
@@ -161,10 +161,10 @@ export function BerthPortal({ state }: { state: BerthState }) {
           <p className="mt-2 font-mono text-xs">Inspection flags: {selected.inspectionFlags.join(', ') || 'none'}</p>
           <div className="mt-6 flex flex-wrap gap-2">
             {selected.status === 'Hold' ? (
-              <button type="button" data-anchor-id="open-release" data-transition="open-release" onClick={() => dispatch('open-release', { containerId: selected.containerId })} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Release Hold</button>
+              <button type="button" data-anchor-id="open-release" data-transition="open-release" data-next-state="HoldReleaseModal" onClick={() => dispatch('open-release', { containerId: selected.containerId })} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Release Hold</button>
             ) : null}
-            <button type="button" data-anchor-id="void-manifest" data-transition="void-manifest" onClick={() => dispatch('open-void', { containerId: selected.containerId })} className="border border-[#b4483f] px-3 py-2 font-mono text-xs text-[#8c2f28]">Void Manifest</button>
-            <button type="button" data-anchor-id="close-inspect" data-transition="close-inspect" onClick={() => dispatch('close-inspect')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Close</button>
+            <button type="button" data-anchor-id="void-manifest" data-transition="void-manifest" data-next-state="VoidManifestConfirm" onClick={() => dispatch('open-void', { containerId: selected.containerId })} className="border border-[#b4483f] px-3 py-2 font-mono text-xs text-[#8c2f28]">Void Manifest</button>
+            <button type="button" data-anchor-id="close-inspect" data-transition="close-inspect" data-next-state="LedgerView" onClick={() => dispatch('close-inspect')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Close</button>
           </div>
         </aside>
       ) : null}
@@ -177,8 +177,8 @@ export function BerthPortal({ state }: { state: BerthState }) {
               <input data-anchor-id="input-inspector-note" value={form.inspectorNote} onChange={(event) => setForm({ ...form, inspectorNote: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
             </label>
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" data-anchor-id="cancel" data-transition="cancel" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
-              <button type="button" data-anchor-id="confirm-release" data-transition="confirm-release" onClick={() => dispatch('confirm-release', { containerId: selected.containerId, inspectorNote: form.inspectorNote })} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Confirm Release</button>
+              <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
+              <button type="button" data-anchor-id="confirm-release" data-transition="confirm-release" data-next-state="LedgerView" onClick={() => dispatch('confirm-release', { containerId: selected.containerId, inspectorNote: form.inspectorNote })} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Confirm Release</button>
             </div>
           </section>
         </div>
@@ -191,8 +191,8 @@ export function BerthPortal({ state }: { state: BerthState }) {
             <p className="mt-3 font-mono text-xs">This clears {selected.containerId} from active dispatch. Type VOID to proceed.</p>
             <input data-anchor-id="input-void-confirmation" value={form.confirmation} onChange={(event) => setForm({ ...form, confirmation: event.target.value })} className="mt-4 w-full border border-[#b9c3cf] p-2 font-mono text-xs" />
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" data-anchor-id="cancel" data-transition="cancel" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
-              <button type="button" data-anchor-id="confirm-void" data-transition="confirm-void" onClick={() => dispatch('confirm-void', { containerId: selected.containerId, confirmation: form.confirmation })} className="bg-[#8c2f28] px-3 py-2 font-mono text-xs text-white">Confirm Void</button>
+              <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
+              <button type="button" data-anchor-id="confirm-void" data-transition="confirm-void" data-next-state="LedgerView" onClick={() => dispatch('confirm-void', { containerId: selected.containerId, confirmation: form.confirmation })} className="bg-[#8c2f28] px-3 py-2 font-mono text-xs text-white">Confirm Void</button>
             </div>
           </section>
         </div>

@@ -258,3 +258,13 @@ export function listCrewEvents(limit = 50): CrewEvent[] {
 }
 
 export { classifyDestructive };
+
+export function resetBerthSessionState(sessionId: string): BerthState {
+  getDb()
+    .prepare(
+      `UPDATE berth_sessions SET active_state_id = 'LedgerView', selected_container_id = NULL, draft = NULL, updated_at = ?
+       WHERE session_id = ?`,
+    )
+    .run(new Date().toISOString(), sessionId);
+  return getBerthState(sessionId);
+}

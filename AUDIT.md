@@ -116,3 +116,12 @@ Motion research applied: autoplaying demos need a visible pause/stop control and
 - `FIXED` `ui/dist/index.mjs` is explicitly un-ignored and committed so Crew can install from the Git repository without a host-side build step.
 - `FIXED` Dashboard events use the current `useAppEvents(eventName, callback)` signature. The dashboard fetches the public Marrow `/api/runs` endpoint directly, with CORS enabled on that read-only endpoint.
 - `NOT VERIFIED` Actual installation and rendering inside Kiro Crew. The package is ready for the user to install with the documented `kirocrew app install` flow; no Crew gateway exists in this sandbox.
+
+
+## 10. Crawl depth and production timing fix
+
+- `FIXED` The production compile previously stopped after one state because the probe clicked controls before the server action had committed. The probe now waits for the real `data-berth-state` transition and uses the app-declared `data-next-state` contract when present.
+- `FIXED` The crawler now uses one isolated Berth session with a light state reset per page instead of creating and seeding a new session for every probe.
+- `FIXED` Probes are grouped by target state, so the four Inspect buttons produce one crawl branch instead of four.
+- `PASS` Local live-provider compile dropped from 5m15s to 24s and now yields 5 states, 21 transitions, and 1 guarded edge with `void_manifest` present.
+- `PASS` Full E2E with live Groq and Supabase is 12/12 after the change.

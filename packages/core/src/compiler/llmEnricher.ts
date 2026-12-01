@@ -1,4 +1,5 @@
 import type { CompiledTool, ScxmlState } from '../types/index.ts';
+import { requestJson } from '../util/httpJson.ts';
 
 export type LlmProvider = 'none' | 'groq';
 
@@ -40,7 +41,7 @@ export async function enrichSemantics(
   });
 
   try {
-    const response = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    const response = await requestJson(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: JSON.stringify({
@@ -48,10 +49,10 @@ export async function enrichSemantics(
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
       }),
-      signal: AbortSignal.timeout(15000),
+      timeoutMs: 20000,
     });
-    if (!response.ok) throw new Error(`Groq returned ${response.status}`);
-    const payload = await response.json() as Record<string, unknown>;
+    if (response.status < 200 || response.status >= 300) throw new Error(`Groq returned ${response.status}`);
+    const payload = JSON.parse(response.text) as Record<string, unknown>;
     const content = (((payload.choices as Array<{ message?: { content?: string } }>)?.[0]?.message?.content) ?? '');
     const parsed = extractJson(content) as Partial<EnrichmentResult>;
     const base = deterministic(states, tools);

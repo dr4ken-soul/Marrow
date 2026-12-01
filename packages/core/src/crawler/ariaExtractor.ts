@@ -64,6 +64,8 @@ export async function extractAriaAnchors(page: Page): Promise<AriaAnchor[]> {
         disabled: item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true',
         placeholder: item.getAttribute('placeholder') ?? '',
         transitionIntent: item.getAttribute('data-transition') ?? undefined,
+        nextState: item.getAttribute('data-next-state') ?? undefined,
+        probeable: item.getAttribute('data-probe') !== 'false',
         type: input.type ?? '',
       };
     }).catch(() => null);
@@ -82,6 +84,8 @@ export async function extractAriaAnchors(page: Page): Promise<AriaAnchor[]> {
       isDestructive: verdict.isDestructive,
       guardReason: verdict.guardReason,
       transitionIntent: data.transitionIntent,
+      nextState: data.nextState,
+      probeable: data.probeable,
       boundingBox: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : undefined,
     });
   }
