@@ -35,7 +35,7 @@ export function ExportInspector({ id, files }: Props) {
           <ul className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-panel)]">
             {names.map((name) => (
               <li key={name}>
-                <button type="button" onClick={() => setActive(name)} aria-current={active === name ? 'true' : undefined} className={`flex w-full items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-2 text-left font-mono text-xs last:border-b-0 ${active === name ? 'bg-[var(--accent-crimson-dim)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
+                <button type="button" onClick={() => setActive(name)} aria-current={active === name ? 'true' : undefined} className={`interactive flex w-full items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-2 text-left font-mono text-xs last:border-b-0 ${active === name ? 'bg-[var(--accent-crimson-dim)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
                   <span aria-hidden="true" className="material-icons-outlined text-[16px]">chevron_right</span>
                   {name}
                 </button>

@@ -66,7 +66,7 @@ function GraphToolbar({ ids, selectedStateId, onSelect }: {
         { label: 'Prev State', action: () => step(-1) },
         { label: 'Next State', action: () => step(1) },
       ].map((item) => (
-        <button key={item.label} type="button" aria-label={item.label} onClick={item.action} className="rounded border border-[var(--border-default)] px-2 py-1 font-mono text-[10px] text-[var(--text-secondary)]">
+        <button key={item.label} type="button" aria-label={item.label} onClick={item.action} className="interactive rounded border border-[var(--border-default)] px-2 py-1 font-mono text-[10px] text-[var(--text-secondary)]">
           {item.label}
         </button>
       ))}
@@ -186,6 +186,14 @@ export function Workbench() {
 
   const selected = run?.states.find((state) => state.id === selectedStateId) ?? run?.states[0];
   const tools = (run?.tools ?? []).filter((tool) => !selected || tool.fromStateId === selected.id || tool.requiresApproval);
+  const executeAndReport = async (overrideToken?: string) => {
+    try {
+      setError('');
+      await execute(overrideToken);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'MCP tool execution failed');
+    }
+  };
 
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] max-lg:h-auto max-lg:min-h-[100dvh] max-lg:overflow-y-auto">
@@ -200,8 +208,8 @@ export function Workbench() {
           placeholder="https://target.app or berth"
           className="h-8 w-full max-w-md rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-crimson)] focus:outline-none"
         />
-        <button type="button" onClick={() => setTarget('berth')} className="hidden font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:block">BERTH PRESET</button>
-        <button type="submit" disabled={status === 'COMPILING'} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-crimson)] px-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#090A0C] hover:bg-[#FF6873] disabled:opacity-50 transition-colors">
+        <button type="button" onClick={() => setTarget('berth')} className="interactive hidden rounded-[var(--radius-xs)] border border-transparent px-2 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:block">BERTH PRESET</button>
+        <button type="submit" disabled={status === 'COMPILING'} className="interactive inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-crimson)] px-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#090A0C] hover:bg-[#FF6873] hover:shadow-[0_0_18px_rgba(255,77,90,0.35)] disabled:opacity-50">
           COMPILE TARGET
         </button>
         <span aria-live="polite" className="font-mono text-[11px] text-[var(--status-verified)]">
@@ -213,9 +221,9 @@ export function Workbench() {
 
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12">
         <aside aria-label="Workbench tools" className="hidden lg:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-[var(--border-subtle)] bg-[var(--bg-panel)] py-3 z-30">
-          <button aria-label="Runs" onClick={() => setTab('pbt')} className="material-icons-outlined text-[18px] text-[var(--text-secondary)]">account_tree</button>
-          <button aria-label="Berth" onClick={() => setTarget('berth')} className="material-icons-outlined text-[18px] text-[var(--text-secondary)]">lan</button>
-          <button aria-label="Export" onClick={() => run && router.push(`/exports/${run.id}`)} className="material-icons-outlined text-[18px] text-[var(--text-secondary)]">download</button>
+          <button aria-label="Runs" onClick={() => setTab('pbt')} className="interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]">account_tree</button>
+          <button aria-label="Berth" onClick={() => setTarget('berth')} className="interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]">lan</button>
+          <button aria-label="Export" onClick={() => run && router.push(`/exports/${run.id}`)} className="interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]">download</button>
         </aside>
 
         <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12 lg:col-span-11">
@@ -251,7 +259,7 @@ export function Workbench() {
                   key={anchor.id}
                   type="button"
                   onClick={() => setToolName((run?.tools.find((tool) => tool.anchorId === anchor.id)?.name) ?? toolName)}
-                  className={`mb-1 flex w-full justify-between gap-2 rounded-[var(--radius-xs)] border p-2 text-left ${anchor.isDestructive ? 'border-[var(--status-guard)]/50 text-[var(--status-guard)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'}`}
+                  className={`mb-1 flex w-full cursor-pointer justify-between gap-2 rounded-[var(--radius-xs)] border p-2 text-left transition-all duration-150 hover:-translate-y-px hover:border-[var(--accent-crimson)] hover:bg-[var(--accent-crimson-dim)] hover:text-[var(--text-primary)] ${anchor.isDestructive ? 'border-[var(--status-guard)]/50 text-[var(--status-guard)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'}`}
                 >
                   <span>{anchor.role}</span>
                   <span className="truncate">{anchor.name}</span>
@@ -285,7 +293,8 @@ export function Workbench() {
           <div className={`${mobilePane === 'mcp' ? 'flex' : 'hidden'} lg:flex min-h-0 flex-col border-t border-[var(--border-subtle)] lg:border-t-0 lg:border-l bg-[var(--bg-panel)] overflow-hidden lg:col-span-4`}>
             <div className="flex gap-2 border-b border-[var(--border-subtle)] p-2 lg:hidden">
               {(['aria', 'graph', 'mcp'] as const).map((pane) => (
-                <button key={pane} type="button" onClick={() => setMobilePane(pane)} className="rounded border border-[var(--border-default)] px-2 py-1 font-mono text-[10px] uppercase">{pane}</button>
+                <button key={pane} type="button" onClick={() => setMobilePane(pane)} aria-pressed={mobilePane === pane} className={`cursor-pointer rounded border px-2 py-1 font-mono text-[10px] uppercase transition-colors hover:border-[var(--accent-crimson)] hover:bg-[var(--accent-crimson-dim)] ${mobilePane === pane ? 'border-[var(--accent-crimson)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>
+{pane}</button>
               ))}
             </div>
             <div role="tablist" aria-label="Inspector" onKeyDown={(event) => {
@@ -295,14 +304,14 @@ export function Workbench() {
               if (event.key === 'ArrowLeft') setTab(tabs[(index - 1 + tabs.length) % tabs.length]!);
             }} className="flex border-b border-[var(--border-subtle)]">
               {([['tools', 'MCP Tools'], ['spec', 'EARS & SCXML'], ['pbt', 'PBT Fuzzer'], ['runner', 'Live Runner']] as Array<[Tab, string]>).map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`flex-1 px-2 py-2 font-mono text-[10px] uppercase ${tab === id ? 'text-[var(--accent-crimson)]' : 'text-[var(--text-secondary)]'}`}>{label}</button>
+                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-9 flex-1 cursor-pointer px-2 py-2 font-mono text-[10px] uppercase transition-colors hover:bg-[var(--accent-crimson-dim)] ${tab === id ? 'text-[var(--accent-crimson)]' : 'text-[var(--text-secondary)]'}`}>{label}</button>
               ))}
             </div>
-            <motion.div key={`${tab}-${selectedStateId}`} initial={{ opacity: 0.7, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: 'easeOut' }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            <motion.div key={`${tab}-${selectedStateId}`} initial={{ opacity: 0.7, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: 'easeOut' }} className="inspector-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]" data-testid="inspector-scroll-region">
               {tab === 'tools' ? (
                 <div>
                   {tools.map((tool) => (
-                    <button key={tool.name} type="button" onClick={() => { setToolName(tool.name); setTab('runner'); }} className={`mb-2 w-full rounded border p-2 text-left ${toolName === tool.name ? 'border-[var(--accent-crimson)]' : 'border-[var(--border-subtle)]'}`}>
+                    <button key={tool.name} type="button" onClick={() => { setToolName(tool.name); setTab('runner'); }} className={`mb-2 w-full cursor-pointer rounded border p-2 text-left transition-all duration-150 hover:-translate-y-px hover:border-[var(--accent-crimson)] hover:bg-[var(--accent-crimson-dim)] ${toolName === tool.name ? 'border-[var(--accent-crimson)]' : 'border-[var(--border-subtle)]'}`}>
                       <div className="text-[var(--text-primary)]">{tool.name}</div>
                       <div className="mt-1">{tool.description}</div>
                       {tool.requiresApproval ? <div className="mt-1 text-[var(--status-guard)]">APPROVAL REQUIRED</div> : null}
@@ -327,15 +336,15 @@ export function Workbench() {
               {tab === 'runner' ? (
                 <div>
                   <label className="block">Tool
-                    <select value={toolName} onChange={(event) => setToolName(event.target.value)} className="mt-1 w-full border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2">
+                    <select value={toolName} onChange={(event) => setToolName(event.target.value)} className="mt-1 w-full cursor-pointer border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2 hover:border-[var(--accent-crimson)] focus:border-[var(--accent-crimson)]">
                       <option value="">Select tool</option>
                       {(run?.tools ?? []).map((tool) => <option key={tool.name} value={tool.name}>{tool.name}</option>)}
                     </select>
                   </label>
                   <label className="mt-3 block">Approval token
-                    <input value={approval} onChange={(event) => setApproval(event.target.value)} placeholder="VOID for guarded tools" className="mt-1 w-full border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2" />
+                    <input value={approval} onChange={(event) => setApproval(event.target.value)} placeholder="VOID for guarded tools" className="mt-1 w-full cursor-pointer border border-[var(--border-default)] bg-[var(--bg-canvas)] p-2 hover:border-[var(--accent-crimson)] focus:border-[var(--accent-crimson)]" />
                   </label>
-                  <button type="button" onClick={() => execute()} className="mt-3 rounded bg-[var(--accent-crimson)] px-3 py-2 text-[#090A0C]">RUN MCP TOOL</button>
+                  <button type="button" onClick={() => execute()} className="mt-3 cursor-pointer rounded bg-[var(--accent-crimson)] px-3 py-2 text-[#090A0C] transition-all duration-150 hover:brightness-110 hover:shadow-[0_0_18px_rgba(255,77,90,0.25)] active:scale-[0.98]">RUN MCP TOOL</button>
                   {execution ? <pre className="mt-3 whitespace-pre-wrap">{JSON.stringify(execution, null, 2)}</pre> : null}
                   {execution?.screenshotDataUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -357,8 +366,8 @@ export function Workbench() {
         <p className="mt-1 font-mono text-xs">Transition: {guard?.transition}</p>
         <p className="mt-1 font-mono text-xs">Consequence: {guard?.consequence}</p>
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={() => setGuard(null)} className="rounded border border-[var(--border-default)] px-3 py-2 font-mono text-xs">CANCEL</button>
-          <button type="button" onClick={() => { setApproval('VOID'); void execute('VOID'); }} className="rounded bg-[var(--status-guard)] px-3 py-2 font-mono text-xs text-[#090A0C]">APPROVE EXECUTION</button>
+          <button type="button" onClick={() => setGuard(null)} className="cursor-pointer rounded border border-[var(--border-default)] px-3 py-2 font-mono text-xs transition-colors hover:border-[var(--text-primary)] hover:bg-[var(--bg-elevated)]">CANCEL</button>
+          <button type="button" onClick={() => { setApproval('VOID'); void execute('VOID'); }} className="cursor-pointer rounded bg-[var(--status-guard)] px-3 py-2 font-mono text-xs text-[#090A0C] transition-all hover:brightness-110 hover:shadow-[0_0_18px_rgba(245,183,73,0.28)] active:scale-[0.98]">APPROVE EXECUTION</button>
         </div>
       </dialog>
     </div>

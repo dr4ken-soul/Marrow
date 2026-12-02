@@ -127,3 +127,46 @@ html, body {
 }
 
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ---- Interactive affordance ------------------------------------------------ */
+button:not(:disabled),
+a[href],
+select,
+summary,
+[role='button'],
+[role='tab'],
+[role='menuitem'],
+label[for] {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.interactive {
+  transition:
+    background-color var(--dur-micro) var(--ease-mechanical),
+    border-color var(--dur-micro) var(--ease-mechanical),
+    color var(--dur-micro) var(--ease-mechanical),
+    box-shadow var(--dur-micro) var(--ease-mechanical);
+}
+
+.interactive:hover {
+  border-color: var(--border-active);
+  background-color: var(--accent-crimson-dim);
+  color: var(--text-primary);
+}
+
+/* ---- Scrollbar chrome removed everywhere ---------------------------------- */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}

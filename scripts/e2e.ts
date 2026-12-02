@@ -144,6 +144,44 @@ await check('export zip contains the generated bundle', async () => {
   }
 });
 
+await check('workbench click targets show pointer cursor and inspector scrollbars are visually hidden', async () => {
+  await page.goto(`${BASE}/workbench?runId=${runId}`, { waitUntil: 'domcontentloaded' });
+  const runnerTab = page.getByRole('tab', { name: 'Live Runner' });
+  const cursor = await runnerTab.evaluate((element) => getComputedStyle(element).cursor);
+  assert.equal(cursor, 'pointer', 'Live Runner tab should signal clickability');
+  await runnerTab.click();
+  const runButton = page.getByRole('button', { name: 'RUN MCP TOOL' });
+  assert.equal(await runButton.evaluate((element) => getComputedStyle(element).cursor), 'pointer');
+  const scrollRegion = page.locator('[data-testid="inspector-scroll-region"]');
+  assert.equal(await scrollRegion.evaluate((element) => getComputedStyle(element).scrollbarWidth), 'none');
+});
+
+await check('workbench controls expose pointer affordance and hide scrollbar chrome', async () => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const runs = await fetch(`${BASE}/api/runs`).then((response) => response.json());
+  const compiled = runs.runs.reduce((best: { stateCount: number; id: string } | null, item: { stateCount: number; id: string }) => (!best || item.stateCount > best.stateCount ? item : best), null);
+  assert.ok(compiled, 'no compiled run available');
+  await page.goto(`${BASE}/workbench?runId=${compiled.id}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForSelector('button', { timeout: 20000 });
+  const cursorReport = await page.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('button')) as HTMLButtonElement[];
+    const offenders = buttons
+      .filter((button) => !button.disabled && getComputedStyle(button).cursor !== 'pointer')
+      .map((button) => (button.innerText || button.getAttribute('aria-label') || 'button').slice(0, 40));
+    return { total: buttons.length, offenders };
+  });
+  assert.deepEqual(cursorReport.offenders, [], `buttons without pointer cursor: ${cursorReport.offenders.join(', ')}`);
+  const scrollbarReport = await page.evaluate(() => {
+    const container = document.querySelector('.overscroll-contain') as HTMLElement | null;
+    return {
+      document: getComputedStyle(document.documentElement).scrollbarWidth,
+      container: container ? getComputedStyle(container).scrollbarWidth : 'missing',
+    };
+  });
+  assert.equal(scrollbarReport.document, 'none');
+  assert.equal(scrollbarReport.container, 'none');
+});
+
 await check('scroll reveal animates sections and stat counters settle on real values', async () => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });

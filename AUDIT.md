@@ -125,3 +125,10 @@ Motion research applied: autoplaying demos need a visible pause/stop control and
 - `FIXED` Probes are grouped by target state, so the four Inspect buttons produce one crawl branch instead of four.
 - `PASS` Local live-provider compile dropped from 5m15s to 24s and now yields 5 states, 21 transitions, and 1 guarded edge with `void_manifest` present.
 - `PASS` Full E2E with live Groq and Supabase is 12/12 after the change.
+
+
+## 11. Interaction affordance and scrollbar chrome (user report)
+
+- `FIXED` Every button, link, select and tab now reports a `pointer` cursor, disabled controls report `not-allowed`, and the workbench icon rail, toolbar, tabs, ARIA list, tool list, run button and guardrail dialog all show hover feedback.
+- `FIXED` Scrollbar chrome is removed application-wide while wheel, trackpad, keyboard and touch scrolling keep working. The Live Runner panel and every other scroll container no longer show a right-edge scrollbar.
+- `PASS` New E2E checks assert that no enabled button in the workbench lacks a pointer cursor and that the document plus inspector containers compute `scrollbar-width: none`. Full E2E is now 14/14.
