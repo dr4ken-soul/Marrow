@@ -5,7 +5,18 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function GET() {
-  return NextResponse.json({ runs: await listRuns() });
+  const runs = await listRuns(1);
+  const latest = runs[0];
+  return NextResponse.json({
+    runId: latest?.id ?? null,
+    status: latest?.status ?? 'idle',
+    targetUrl: latest?.targetUrl ?? null,
+    stateCount: latest?.stateCount ?? 0,
+    transitionCount: latest?.transitionCount ?? 0,
+    guardedCount: latest?.guardedCount ?? 0,
+    pbtPassed: latest?.pbtPassed ?? null,
+    createdAt: latest?.createdAt ?? null,
+  });
 }
 
 export async function POST(request: NextRequest) {

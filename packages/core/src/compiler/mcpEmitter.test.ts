@@ -14,7 +14,7 @@ const run: CompiledRun = {
 
 test('emits complete export bundle', () => {
   const files = emitFiles(run);
-  assert.deepEqual(Object.keys(files).sort(), ['README.md', 'SKILL.md', 'package.json', 'pbt.test.ts', 'plugin.json', 'server.ts', 'spec.ears.md', 'statechart.scxml'].sort());
+  assert.deepEqual(Object.keys(files).sort(), ['README.md', 'SKILL.md', 'package.json', 'pbt.test.ts', 'plugin.json', 'server.ts', 'spec.ears.md', 'statechart.scxml', 'tsconfig.json'].sort());
   assert.match(files['server.ts'], /StdioServerTransport/);
   assert.match(files['server.ts'], /GUARDRAIL_APPROVAL_REQUIRED/);
   assert.equal(JSON.parse(files['plugin.json']).name, 'marrow-test-run');

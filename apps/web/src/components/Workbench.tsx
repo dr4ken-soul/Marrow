@@ -25,6 +25,7 @@ interface GuardInfo {
   selector: string;
   transition: string;
   consequence: string;
+  targetUrl?: string;
 }
 
 function StateNode({ data, selected }: NodeProps) {
@@ -109,8 +110,13 @@ export function Workbench() {
     const data = (await response.json()) as CompiledRun;
     setRun(data);
     setStatus('READY');
-    setSelectedStateId((current) => current || data.states[0]?.id || '');
-    window.history.replaceState(null, '', `/workbench?runId=${id}`);
+    const requestedState = params.get('state');
+    const nextState = data.states.some((state) => state.id === requestedState)
+      ? requestedState
+      : data.states[0]?.id;
+    setSelectedStateId((current) => current || nextState || '');
+    const stateParam = nextState ? `&state=${encodeURIComponent(nextState)}` : '';
+    window.history.replaceState(null, '', `/workbench?runId=${id}${stateParam}`);
   }, []);
 
   const compile = async (event: React.FormEvent) => {
@@ -151,7 +157,13 @@ export function Workbench() {
     const data = (await response.json()) as Record<string, unknown>;
     if (response.status === 409) {
       const detail = (data.detail ?? {}) as GuardInfo;
-      setGuard({ toolName: detail.toolName ?? toolName, selector: detail.selector ?? '', transition: detail.transition ?? '', consequence: detail.consequence ?? '' });
+      setGuard({
+        toolName: detail.toolName ?? toolName,
+        selector: detail.selector ?? '',
+        transition: detail.transition ?? '',
+        consequence: detail.consequence ?? '',
+        targetUrl: detail.targetUrl,
+      });
       return;
     }
     setGuard(null);
@@ -196,7 +208,9 @@ export function Workbench() {
   };
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] max-lg:h-auto max-lg:min-h-[100dvh] max-lg:overflow-y-auto">
+    <main className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] max-lg:h-auto max-lg:min-h-[100dvh] max-lg:overflow-y-auto">
+      <h1 className="sr-only">Marrow statechart to MCP compiler bench</h1>
+      <header className="shrink-0">
       <form onSubmit={compile} className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-panel)] px-3 sm:px-4 z-30">
         <span className="font-mono text-xs font-semibold uppercase tracking-[0.24em]">MARROW</span>
         <input
@@ -218,15 +232,23 @@ export function Workbench() {
             : status}
         </span>
       </form>
+      </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12">
         <aside aria-label="Workbench tools" className="hidden lg:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-[var(--border-subtle)] bg-[var(--bg-panel)] py-3 z-30">
-          <button aria-label="Runs" onClick={() => setTab('pbt')} className="interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]">account_tree</button>
-          <button aria-label="Berth" onClick={() => setTarget('berth')} className="interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]">lan</button>
-          <button aria-label="Export" onClick={() => run && router.push(`/exports/${run.id}`)} className="interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]">download</button>
+          <button aria-label="Runs" onClick={() => setTab('pbt')} className="material-icons-outlined interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"><span aria-hidden="true" className="material-icons-outlined text-[18px]">account_tree</span></button>
+          <button aria-label="Berth" onClick={() => setTarget('berth')} className="material-icons-outlined interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"><span aria-hidden="true" className="material-icons-outlined text-[18px]">lan</span></button>
+          <button aria-label="Export" onClick={() => run && router.push(`/exports/${run.id}`)} className="material-icons-outlined interactive flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"><span aria-hidden="true" className="material-icons-outlined text-[18px]">download</span></button>
         </aside>
 
         <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12 lg:col-span-11">
+          <div className="flex gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 lg:hidden">
+            {(['aria', 'graph', 'mcp'] as const).map((pane) => (
+              <button key={pane} type="button" onClick={() => setMobilePane(pane)} aria-pressed={mobilePane === pane} className={`interactive flex-1 rounded border px-2 py-2 font-mono text-[10px] uppercase ${mobilePane === pane ? 'border-[var(--accent-crimson)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>
+                {pane}
+              </button>
+            ))}
+          </div>
           <div className={`${mobilePane === 'aria' ? 'flex' : 'hidden'} lg:flex min-h-0 flex-col border-b border-[var(--border-subtle)] lg:border-b-0 lg:border-r bg-[var(--bg-canvas)] overflow-hidden lg:col-span-3`}>
             <div className="border-b border-[var(--border-subtle)] p-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">PANE 1 · TARGET BROWSER AND ARIA</div>
             {selected?.screenshotDataUrl ? (
@@ -357,12 +379,17 @@ export function Workbench() {
         </div>
       </div>
 
+      <div aria-live="assertive" role="alert" className="sr-only">
+        {guard ? `Guardrail approval required for ${guard.toolName} on ${guard.targetUrl ?? 'the target'}` : ''}
+      </div>
+
       {error ? <div role="alert" className="fixed bottom-4 left-4 z-60 max-w-md border border-[var(--status-error)] bg-[var(--bg-surface)] p-3 font-mono text-xs">{error}</div> : null}
 
       <dialog open={guard !== null} className="guardrail-dialog fixed inset-0 z-50 m-auto max-w-md rounded-[var(--radius-md)] border border-[var(--status-guard)]/60 bg-[var(--bg-surface)] p-6 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/75">
         <h2 className="font-mono text-sm uppercase tracking-[0.12em] text-[var(--status-guard)]">GUARDRAIL INTERCEPTOR</h2>
         <p className="mt-3 font-mono text-xs">Tool: {guard?.toolName}</p>
         <p className="mt-1 font-mono text-xs">Selector: {guard?.selector}</p>
+        <p className="mt-1 font-mono text-xs">Target: {guard?.targetUrl ?? 'n/a'}</p>
         <p className="mt-1 font-mono text-xs">Transition: {guard?.transition}</p>
         <p className="mt-1 font-mono text-xs">Consequence: {guard?.consequence}</p>
         <div className="mt-5 flex justify-end gap-2">
@@ -370,6 +397,6 @@ export function Workbench() {
           <button type="button" onClick={() => { setApproval('VOID'); void execute('VOID'); }} className="cursor-pointer rounded bg-[var(--status-guard)] px-3 py-2 font-mono text-xs text-[#090A0C] transition-all hover:brightness-110 hover:shadow-[0_0_18px_rgba(245,183,73,0.28)] active:scale-[0.98]">APPROVE EXECUTION</button>
         </div>
       </dialog>
-    </div>
+    </main>
   );
 }

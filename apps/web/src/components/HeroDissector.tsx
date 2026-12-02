@@ -123,6 +123,15 @@ export function HeroDissector({ states, runId }: Props) {
         <span className="flex items-center gap-3">
           <button
             type="button"
+            aria-label="Reset dissector to first state"
+            onClick={() => { setSelectedIndex(0); setAutoPlaying(false); }}
+            className="inline-flex items-center gap-1.5 rounded-[var(--radius-xs)] border border-[var(--border-default)] px-2 py-1 uppercase tracking-[0.08em] transition-colors duration-150 hover:border-[var(--border-active)] hover:text-[var(--text-primary)]"
+          >
+            <span aria-hidden="true" className="material-icons-outlined text-[16px]">refresh</span>
+            RESET
+          </button>
+          <button
+            type="button"
             aria-label={autoPlaying ? 'Pause automatic state tour' : 'Play automatic state tour'}
             aria-pressed={autoPlaying}
             onClick={() => setAutoPlaying((value) => !value)}

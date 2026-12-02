@@ -1,0 +1,56 @@
+# Marrow
+
+**Compile any API-less web interface into a formal statechart and typed MCP server.**
+
+Marrow is a formal Statechart-to-MCP compiler built for [Kiroween 2026](https://kiroween.devpost.com/) (Category: Frankenstein, Bonus: Best Kiro Crew App, Best Demo).
+
+Live app: **https://marrow-iota.vercel.app**
+
+## What it does
+
+1. **Extract**: Playwright crawls a live target, captures the accessibility surface, deterministic role and label locators, bounding boxes, and real screenshots.
+2. **Compile**: The crawl becomes a deterministic W3C SCXML statechart plus EARS requirements. Optional Groq enrichment adds semantic labels without touching locators.
+3. **Verify**: `fast-check` property tests check reachability, dead-end traps, Guardrail preservation, and schema bounds.
+4. **Execute**: A live MCP JSON-RPC runner drives the target in a real browser session. Destructive tools are blocked with `409 GUARDRAIL_APPROVAL_REQUIRED` until a human approves.
+5. **Export**: Every run produces a zip with `server.ts`, `statechart.scxml`, `spec.ears.md`, `pbt.test.ts`, `plugin.json` (Kiro Power), `SKILL.md`, and a README.
+
+## Surfaces
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Landing page with the live compiled dissector and real telemetry from the store |
+| `/workbench` | Three-pane compiler bench: target capture and ARIA, SCXML graph, MCP and PBT inspector |
+| `/specimen` | **Berth**, the API-less freight and customs portal used as the compile target |
+| `/exports/[id]` | Compiled package inspector and zip download |
+| Kiro Crew app | `apps/crew-app`, packaged as `ui/dist/index.mjs` with SDK externals |
+
+## Stack
+
+Next.js 15, React 19, Tailwind v4, `@xyflow/react`, `motion/react`, Playwright, `fast-check`, `@modelcontextprotocol/sdk`, SQLite via `node:sqlite` locally and Supabase Postgres in production, Groq for optional enrichment.
+
+## Local development
+
+```bash
+npm install
+cp .env.example .env       # fill GROQ_API_KEY, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY if desired
+npx playwright install chromium
+npm run dev                # http://localhost:3000
+```
+
+Without credentials, Marrow runs fully in deterministic mode with local SQLite.
+
+## Verification
+
+```bash
+npm run verify   # typecheck, unit and property tests, production builds
+npm run audit    # copy and policy audit, generated bundle typecheck
+npm run e2e      # browser end-to-end suite against a running server
+```
+
+## Kiro artifacts
+
+`.kiro/` holds EARS specs, steering documents, and agent save hooks, and is intentionally tracked in git.
+
+## License
+
+MIT. See [LICENSE](./LICENSE).

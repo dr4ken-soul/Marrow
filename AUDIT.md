@@ -132,3 +132,45 @@ Motion research applied: autoplaying demos need a visible pause/stop control and
 - `FIXED` Every button, link, select and tab now reports a `pointer` cursor, disabled controls report `not-allowed`, and the workbench icon rail, toolbar, tabs, ARIA list, tool list, run button and guardrail dialog all show hover feedback.
 - `FIXED` Scrollbar chrome is removed application-wide while wheel, trackpad, keyboard and touch scrolling keep working. The Live Runner panel and every other scroll container no longer show a right-edge scrollbar.
 - `PASS` New E2E checks assert that no enabled button in the workbench lacks a pointer cursor and that the document plus inspector containers compute `scrollbar-width: none`. Full E2E is now 14/14.
+
+
+## 12. Consolidated document audit (three independent audits, 2026-12-02)
+
+Three independent audits were run against `FRONTEND_SPEC.md`, `APP_BLUEPRINT.md`, `BUILD_GUIDE.md`, `CLAUDE.md`, and `MARKETING.md`. Findings below are the deduplicated result. Items marked FIXED NOW were fixed in this pass; the rest are the remaining work list.
+
+### Fixed in this pass
+
+- `FIXED` Workbench rail icons rendered as raw words. The `material-icons-outlined` class was dropped by an earlier edit, so `account_tree`, `lan`, and `download` displayed as literal text. Class restored and icons marked `aria-hidden`.
+- `FIXED` Test data polluted production telemetry. Core tests now run with `MARROW_PERSISTENCE=local` and an isolated SQLite file, and the Supabase store was purged of the `unit-test-run` fixture, localhost-target runs, old deployment-target runs, and stale Berth sessions. Six real production runs remain.
+- `FIXED` `/api/compile` GET returned the run list instead of compile status. It now returns the latest run id, status, target, counts, and PBT result.
+- `FIXED` Guardrail dialog omitted the target URL and had no assertive announcement. Both are now present, with an `aria-live="assertive"` region.
+- `FIXED` Workbench had no `<header>`, `<main>`, or `<h1>`. Landmarks and a screen-reader heading were added.
+- `FIXED` Mobile pane switcher was rendered inside the pane it controls, so it was unreachable. It now sits above the panes.
+- `FIXED` `?state=` hydration was discarded on load. The requested state is restored and preserved in the URL.
+- `FIXED` Hero toolbar had no reset control. A `RESET` control now returns the dissector to the first state.
+- `FIXED` Generated MCP package pointed `plugin.json` at `dist/server.js` with no build path. The bundle now emits `tsconfig.json` and a `build` script so the declared entrypoint is real.
+- `FIXED` No repository README existed. `README.md` now documents purpose, surfaces, stack, local setup, and verification.
+- `FIXED` Root Node floor was declared as 20 while `node:sqlite` needs newer. Now `>=22`.
+- `FIXED` Landing telemetry is consistent with the store again after the cleanup.
+
+### Remaining gaps, ordered by severity
+
+1. `MISSING` Crawler does not use the accessibility tree API and does not emit true role and label locators. Locators are currently `[data-anchor-id]` or `text=`. Blueprint section 4.1 requires `page.accessibility.snapshot()` and `getByRole(role, { name })` locators.
+2. `MISSING` Live MCP runner ignores tool arguments, does not synchronize to the transition source state, and reports the compiled destination instead of the observed DOM state.
+3. `PARTIAL` PBT verifier: reachability is real, but the dead-end invariant only checks for zero outgoing edges, the guardrail invariant returns early instead of modelling approval tokens, and schema bounds are hard-coded rather than checked against generated tool schemas.
+4. `PARTIAL` SSRF guard is lexical. No DNS resolution check, no IPv6 private range coverage beyond loopback, and no redirect revalidation.
+5. `PARTIAL` Crew App does no real DOM drift detection, emits no Crew app events, and uses a direct fetch instead of `useAppApi` and `useNotify`.
+6. `MISSING` Async pipeline stage copy, cancel control, and retry path. Compile is one synchronous request, so the specified stage announcements cannot fire.
+7. `PARTIAL` Workbench details: no native `showModal()` dialog semantics, no 44px touch targets, no tablet two-column split, telemetry bar cannot wrap the URL field.
+8. `PARTIAL` Export viewer has no syntax highlighting.
+9. `PARTIAL` LLM enrichment is Groq only, per explicit user instruction, and enriches labels and descriptions but not inferred guards.
+10. `PARTIAL` Optional LLM enrichment, Crew host execution, and final live confirmation remain the only user-dependent items.
+11. `MISSING` MARKETING.md deliverables that require a person: YouTube demo under 3 minutes, Devpost write-up, social post with `#KiroweenHackathon26`, and a third-party blog post.
+12. `PARTIAL` `npm audit --omit=dev` reports one moderate `next` advisory and one high transitive `postcss` advisory. The only offered fix is a breaking upgrade to Next 16.5.0.
+13. `NOT VERIFIABLE` Automated contrast ratios are not machine-checked.
+
+### Deliberate deviations
+
+- The landing hero composition was changed from the specified left-copy and right-dissector split to a centered headline with left copy and a lower-right dissector at the user's explicit request.
+- The provider matrix in the attached documents names Anthropic, OpenAI, and Bedrock. The user selected Groq, so the implementation, `.env`, and health output use Groq only. The attached documents are left verbatim.
+- The Crew agent definition is JSON rather than the Markdown filename shown in the blueprint tree, because the current Crew manifest schema requires a JSON agent definition.

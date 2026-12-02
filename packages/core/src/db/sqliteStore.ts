@@ -12,6 +12,7 @@ export { supabaseConfigured } from './supabaseStore.ts';
 export type { MarrowStats } from './localStore.ts';
 
 export function persistenceMode(): 'supabase' | 'sqlite' {
+  if ((process.env.MARROW_PERSISTENCE ?? '').toLowerCase() === 'local') return 'sqlite';
   return remote.supabaseConfigured() ? 'supabase' : 'sqlite';
 }
 
