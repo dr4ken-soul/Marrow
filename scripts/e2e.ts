@@ -90,9 +90,19 @@ await check('workbench performs live compile and PBT', async () => {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ targetUrl: 'berth' }),
   });
-  assert.equal(compiledResponse.status, 200);
+  assert.equal(compiledResponse.status, 202);
   const compiledResult = await compiledResponse.json();
-  runId = compiledResult.runId as string;
+  assert.ok(compiledResult.jobId, 'expected a compile job id');
+  const stages = new Set<string>();
+  for (let attempt = 0; attempt < 180; attempt += 1) {
+    const statusResponse = await fetch(`${BASE}/api/compile?jobId=${encodeURIComponent(compiledResult.jobId)}`);
+    const statusData = await statusResponse.json() as { status?: string; runId?: string | null; error?: string | null };
+    if (statusData.status) stages.add(statusData.status);
+    if (statusData.status === 'ready' && statusData.runId) { runId = statusData.runId; break; }
+    if (statusData.status === 'error') throw new Error(statusData.error ?? 'compile failed');
+    await page.waitForTimeout(1000);
+  }
+  assert.ok(runId, 'compile job did not finish');
   await page.goto(`${BASE}/workbench?runId=${runId}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('.react-flow__node').length >= 3, undefined, { timeout: 30000 });
   assert.ok(await page.locator('.react-flow__node').count() >= 3);

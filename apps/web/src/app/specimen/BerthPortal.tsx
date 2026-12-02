@@ -122,7 +122,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
 
       {state.activeStateId === 'ManifestWizardStep1' || state.activeStateId === 'ManifestWizardStep2' ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <section role="dialog" aria-modal="true" aria-label="Register manifest" className="w-full max-w-xl border border-[#9fadbd] bg-white p-6 shadow-2xl">
+          <dialog open aria-modal="true" aria-label="Register manifest" className="w-full max-w-xl border border-[#9fadbd] bg-white p-6 shadow-2xl backdrop:bg-black/40">
             <h2 className="font-mono text-lg font-semibold">Register Manifest · Step {state.activeStateId === 'ManifestWizardStep1' ? '1' : '2'}</h2>
             {state.activeStateId === 'ManifestWizardStep1' ? (
               <div className="mt-5 grid gap-3">
@@ -149,7 +149,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
                 </div>
               </div>
             )}
-          </section>
+          </dialog>
         </div>
       ) : null}
 
@@ -171,7 +171,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
 
       {state.activeStateId === 'HoldReleaseModal' && selected ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <section role="dialog" aria-modal="true" aria-label="Release hold" className="w-full max-w-md border border-[#9fadbd] bg-white p-6">
+          <dialog open aria-modal="true" aria-label="Release hold" className="w-full max-w-md border border-[#9fadbd] bg-white p-6 backdrop:bg-black/40">
             <h2 className="font-mono text-lg font-semibold">Release Hold</h2>
             <label className="mt-4 block font-mono text-xs">Inspector note, at least 8 characters
               <input data-anchor-id="input-inspector-note" value={form.inspectorNote} onChange={(event) => setForm({ ...form, inspectorNote: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
@@ -180,13 +180,13 @@ export function BerthPortal({ state }: { state: BerthState }) {
               <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
               <button type="button" data-anchor-id="confirm-release" data-transition="confirm-release" data-next-state="LedgerView" onClick={() => dispatch('confirm-release', { containerId: selected.containerId, inspectorNote: form.inspectorNote })} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Confirm Release</button>
             </div>
-          </section>
+          </dialog>
         </div>
       ) : null}
 
       {state.activeStateId === 'VoidManifestConfirm' && selected ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <section role="dialog" aria-modal="true" aria-label="Void manifest confirmation" className="w-full max-w-md border-2 border-[#b4483f] bg-white p-6">
+          <dialog open aria-modal="true" aria-label="Void manifest confirmation" className="w-full max-w-md border-2 border-[#b4483f] bg-white p-6 backdrop:bg-black/40">
             <h2 className="font-mono text-lg font-semibold text-[#8c2f28]">Void Manifest Confirm</h2>
             <p className="mt-3 font-mono text-xs">This clears {selected.containerId} from active dispatch. Type VOID to proceed.</p>
             <input data-anchor-id="input-void-confirmation" value={form.confirmation} onChange={(event) => setForm({ ...form, confirmation: event.target.value })} className="mt-4 w-full border border-[#b9c3cf] p-2 font-mono text-xs" />
@@ -194,7 +194,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
               <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
               <button type="button" data-anchor-id="confirm-void" data-transition="confirm-void" data-next-state="LedgerView" onClick={() => dispatch('confirm-void', { containerId: selected.containerId, confirmation: form.confirmation })} className="bg-[#8c2f28] px-3 py-2 font-mono text-xs text-white">Confirm Void</button>
             </div>
-          </section>
+          </dialog>
         </div>
       ) : null}
 

@@ -54,6 +54,7 @@ export function buildGraph(crawl: CrawlResult): CompiledGraph {
     ariaAnchors: state.ariaAnchors,
     earsRequirements: [],
     domStateHash: state.domStateHash,
+    ariaSnapshot: state.ariaSnapshot,
     position: { x: 80 + (index % 3) * 260, y: 60 + Math.floor(index / 3) * 210 },
   }));
 
@@ -94,6 +95,7 @@ export function buildGraph(crawl: CrawlResult): CompiledGraph {
       requiresApproval,
       anchorId: edge.anchorId,
       locator: anchor?.locator ?? `[data-anchor-id="${edge.anchorId}"]`,
+      dataLocator: anchor?.dataLocator,
     });
   }
 

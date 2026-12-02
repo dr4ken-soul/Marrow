@@ -7,6 +7,26 @@ interface Props {
   files: Record<string, string>;
 }
 
+const KEYWORDS = /\b(import|from|export|const|let|var|function|return|async|await|if|else|for|while|type|interface|class|new|try|catch|throw|void|true|false|null|undefined)\b/g;
+
+function highlight(code: string): string[] {
+  const escaped = code
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>');
+  const parts = escaped.split(/(\s+)/);
+  return parts.map((part) => {
+    if (/^\s+$/.test(part)) return part;
+    if (part.startsWith('//')) return `<span class="text-[var(--text-muted)]">${part}</span>`;
+    if (part.startsWith('/*') || part.startsWith('*')) return `<span class="text-[var(--text-muted)]">${part}</span>`;
+    if (part.startsWith('"') || part.startsWith("'") || part.startsWith('`')) return `<span class="text-[var(--status-verified)]">${part}</span>`;
+    if (/^<\/?[a-zA-Z]/.test(part)) return `<span class="text-[var(--accent-crimson)]">${part}</span>`;
+    const keyword = part.replace(KEYWORDS, '<span class="text-[var(--accent-crimson)]">$1</span>');
+    if (keyword !== part) return keyword;
+    return part;
+  });
+}
+
 export function ExportInspector({ id, files }: Props) {
   const names = Object.keys(files);
   const [active, setActive] = useState(names[0] ?? '');
@@ -51,7 +71,7 @@ export function ExportInspector({ id, files }: Props) {
               {copied ? 'COPIED' : 'COPY FILE'}
             </button>
           </header>
-          <pre className="mono max-h-[70vh] overflow-auto p-4 text-xs leading-relaxed text-[var(--text-secondary)]">{files[active]}</pre>
+          <pre className="mono max-h-[70vh] overflow-auto p-4 text-xs leading-relaxed text-[var(--text-secondary)]" dangerouslySetInnerHTML={{ __html: highlight(files[active] ?? '').join('') }} />
         </section>
       </div>
     </div>

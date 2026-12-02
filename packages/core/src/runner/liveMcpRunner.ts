@@ -20,6 +20,11 @@ export class GuardrailError extends Error {
   }
 }
 
+function normalizeStateId(value: string | null | undefined): string {
+  if (!value) return '';
+  return value.replace(/\d+$/, '').replace(/[_-]/g, '').toLowerCase();
+}
+
 export interface ExecuteInput {
   run: CompiledRun;
   toolName: string;
@@ -63,9 +68,34 @@ export async function executeLiveTool(input: ExecuteInput): Promise<ExecuteResul
     const page = await context.newPage();
     await page.goto(input.run.targetUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForSelector('body', { timeout: 15000 });
-    const locator = page.locator(tool.locator).first();
+    const observedBefore = await page.evaluate(() => {
+      const marker = document.querySelector('[data-berth-state]');
+      return marker ? marker.getAttribute('data-berth-state') : null;
+    });
+    if (observedBefore && tool.fromStateId && normalizeStateId(observedBefore) !== normalizeStateId(tool.fromStateId)) {
+      const sourceState = await page.evaluate(() => {
+        const marker = document.querySelector('[data-berth-state]');
+        return marker ? marker.getAttribute('data-berth-state') : null;
+      });
+      throw new Error(`Source state mismatch: expected ${tool.fromStateId}, page is at ${sourceState}`);
+    }
+
+    // Apply tool arguments to matching form controls before the action.
+    for (const [key, value] of Object.entries(input.args ?? {})) {
+      if (value === undefined || value === null) continue;
+      const control = page.locator(
+        `input[name="${key}"], textarea[name="${key}"], select[name="${key}"], [aria-label="${key}"], [data-anchor-id="input-${key}"]`,
+      ).first();
+      if (await control.count()) {
+        const tag = await control.evaluate((element) => element.tagName.toLowerCase());
+        if (tag === 'select') await control.selectOption(String(value)).catch(() => undefined);
+        else await control.fill(String(value)).catch(() => undefined);
+      }
+    }
+
+    const locator = page.locator(tool.dataLocator ?? tool.locator).first();
     if (await locator.count() === 0) {
-      throw new Error(`Anchor not found on live page: ${tool.locator}`);
+      throw new Error(`Anchor not found on live page: ${tool.dataLocator ?? tool.locator}`);
     }
     const before = await page.evaluate(() => {
       const marker = document.querySelector('[data-berth-state]');
@@ -103,11 +133,20 @@ export async function executeLiveTool(input: ExecuteInput): Promise<ExecuteResul
         ],
       },
     };
+    const observedAfter = await page.evaluate(() => {
+      const marker = document.querySelector('[data-berth-state]');
+      return marker ? marker.getAttribute('data-berth-state') : null;
+    });
+    const activeStateId = observedAfter ?? tool.toStateId;
+    const result = (response.result as { content: Array<{ type?: string; text: string }> });
+    const payload = JSON.parse(result.content[0]?.text ?? '{}') as Record<string, unknown>;
+    payload.observedState = activeStateId;
+    result.content[0] = { type: 'text', text: JSON.stringify(payload) };
     await context.close();
     return {
       jsonRpcRequest: request,
       jsonRpcResponse: response,
-      activeStateId: tool.toStateId,
+      activeStateId,
       screenshotDataUrl: `data:image/jpeg;base64,${image.toString('base64')}`,
     };
   } finally {

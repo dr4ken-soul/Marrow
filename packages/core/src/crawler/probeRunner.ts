@@ -2,7 +2,7 @@ import type { Browser } from 'playwright';
 import { launchBrowser } from './browser.ts';
 import { slugify } from '../compiler/scxmlBuilder.ts';
 import { randomUUID } from 'node:crypto';
-import { captureScreenshot, extractAriaAnchors, extractDomStateHash, validateTargetUrl } from './ariaExtractor.ts';
+import { assertResolvedAddressIsPublic, captureAriaSnapshot, captureScreenshot, extractAriaAnchors, extractDomStateHash, validateTargetUrl } from './ariaExtractor.ts';
 import { createBerthSession, resetBerthSessionState } from '../db/sqliteStore.ts';
 import type { AriaAnchor, CrawlResult, ObservedEdge, ObservedState } from '../types/index.ts';
 
@@ -60,12 +60,14 @@ async function replay(
   cookie?: CrawlOptions['sessionCookie'],
   sharedContext?: Awaited<ReturnType<Browser['newContext']>>,
   resetSession?: string,
+  allowPrivate = false,
 ) {
   const context = sharedContext ?? await browser.newContext({ viewport: { width: 1280, height: 800 } });
   if (cookie) await context.addCookies([cookie]);
   if (resetSession) await resetBerthSessionState(resetSession).catch(() => undefined);
   const page = await context.newPage();
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+  await assertResolvedAddressIsPublic(new URL(page.url()), allowPrivate);
   await page.waitForSelector('body', { timeout: 15000 });
   for (const anchorId of path) {
     await clickAndSettle(page, anchorId);
@@ -75,6 +77,9 @@ async function replay(
 
 export async function crawlTarget(targetUrl: string, options: CrawlOptions = {}): Promise<CrawlResult> {
   const url = validateTargetUrl(targetUrl);
+  const specimenOriginUrl = new URL(process.env.MARROW_SPECIMEN_ORIGIN ?? 'http://localhost:3000');
+  const allowPrivate = url.origin === specimenOriginUrl.origin;
+  await assertResolvedAddressIsPublic(url, allowPrivate);
   const serverless = Boolean(process.env.MARROW_SERVERLESS_BROWSER);
   const maxDepth = options.maxDepth ?? (serverless ? 2 : 3);
   const maxStates = options.maxStates ?? (serverless ? 10 : 14);
@@ -102,7 +107,7 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
   try {
     while (queue.length > 0 && states.length < maxStates) {
       const item = queue.shift()!;
-      const { context, page } = await replay(browser, url.toString(), item.path, effectiveCookie, sharedContext, sessionId);
+      const { context, page } = await replay(browser, url.toString(), item.path, effectiveCookie, sharedContext, sessionId, allowPrivate);
       try {
         const { hash, marker } = await extractDomStateHash(page);
         const anchors: AriaAnchor[] = await extractAriaAnchors(page);
@@ -118,6 +123,7 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
             label: titleFromMarker(marker, hash),
             routeUrl: page.url(),
             ariaAnchors: anchors,
+            ariaSnapshot: await captureAriaSnapshot(page),
             screenshotDataUrl: await captureScreenshot(page),
             isFinal: anchors.filter((anchor) => !anchor.disabled).length === 0,
           });
@@ -187,7 +193,7 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
           const nextPath = [...item.path, group[0]!.id];
           let probe: Awaited<ReturnType<typeof replay>> | null = null;
           try {
-            probe = await replay(browser, url.toString(), nextPath, effectiveCookie, sharedContext, sessionId);
+            probe = await replay(browser, url.toString(), nextPath, effectiveCookie, sharedContext, sessionId, allowPrivate);
           } catch {
             continue;
           }
@@ -208,6 +214,7 @@ export async function crawlTarget(targetUrl: string, options: CrawlOptions = {})
                 label: titleFromMarker(next.marker, next.hash),
                 routeUrl: probe!.page.url(),
                 ariaAnchors: nextAnchors,
+                ariaSnapshot: await captureAriaSnapshot(probe!.page),
                 screenshotDataUrl: await captureScreenshot(probe!.page),
                 isFinal: nextAnchors.filter((item) => !item.disabled).length === 0,
               });

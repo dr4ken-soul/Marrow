@@ -12,13 +12,26 @@ export interface CompileOptions {
   maxDepth?: number;
   sessionCookie?: { name: string; value: string; url: string };
   crawl?: CrawlResult;
+  onStage?: (stage: 'crawling' | 'compiling' | 'fuzzing') => void;
+  isCancelled?: () => boolean;
+}
+
+export class CompileCancelledError extends Error {
+  constructor() {
+    super('Compile cancelled');
+    this.name = 'CompileCancelledError';
+  }
 }
 
 export async function compileTarget(targetUrl: string, options: CompileOptions = {}): Promise<CompiledRun> {
+  options.onStage?.('crawling');
+  if (options.isCancelled?.()) throw new CompileCancelledError();
   const crawl = options.crawl ?? (await crawlTarget(targetUrl, {
     maxDepth: options.maxDepth ?? 3,
     sessionCookie: options.sessionCookie,
   }));
+  if (options.isCancelled?.()) throw new CompileCancelledError();
+  options.onStage?.('compiling');
   const graph = buildGraph(crawl);
   const earsMarkdown = generateEars(graph.states, graph.transitions);
   const enrichment = await enrichSemantics(graph.states, graph.tools);
@@ -30,9 +43,12 @@ export async function compileTarget(targetUrl: string, options: CompileOptions =
     tool.description = enrichment.toolDescriptions[tool.name] ?? tool.description;
   }
 
+  if (options.isCancelled?.()) throw new CompileCancelledError();
+  options.onStage?.('fuzzing');
   const pbtReport = verifyStatechart({
     states: graph.states,
     transitions: graph.transitions,
+    tools: graph.tools,
     seed: 20261129,
     runs: 100,
   });

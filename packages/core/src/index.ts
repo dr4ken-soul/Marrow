@@ -8,6 +8,7 @@ export * from './compiler/earsGenerator.ts';
 export * from './compiler/llmEnricher.ts';
 export * from './compiler/mcpEmitter.ts';
 export * from './verifier/pbtFuzzer.ts';
+export * from './verifier/driftChecker.ts';
 export * from './runner/liveMcpRunner.ts';
 export * from './db/sqliteStore.ts';
 export * from './pipeline.ts';

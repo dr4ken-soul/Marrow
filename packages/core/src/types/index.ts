@@ -3,6 +3,7 @@ export interface AriaAnchor {
   role: string;
   name: string;
   locator: string;
+  dataLocator?: string;
   disabled: boolean;
   isDestructive: boolean;
   guardReason?: string;
@@ -33,6 +34,7 @@ export interface ScxmlState {
   ariaAnchors: AriaAnchor[];
   earsRequirements: string[];
   domStateHash: string;
+  ariaSnapshot?: string;
   position: { x: number; y: number };
 }
 
@@ -45,6 +47,7 @@ export interface CompiledTool {
   requiresApproval: boolean;
   anchorId: string;
   locator: string;
+  dataLocator?: string;
 }
 
 export interface PbtCounterexample {
@@ -126,6 +129,7 @@ export interface CrewEvent {
 export interface ObservedState {
   id: string;
   domStateHash: string;
+  ariaSnapshot?: string;
   label: string;
   routeUrl: string;
   ariaAnchors: AriaAnchor[];

@@ -174,3 +174,24 @@ Three independent audits were run against `FRONTEND_SPEC.md`, `APP_BLUEPRINT.md`
 - The landing hero composition was changed from the specified left-copy and right-dissector split to a centered headline with left copy and a lower-right dissector at the user's explicit request.
 - The provider matrix in the attached documents names Anthropic, OpenAI, and Bedrock. The user selected Groq, so the implementation, `.env`, and health output use Groq only. The attached documents are left verbatim.
 - The Crew agent definition is JSON rather than the Markdown filename shown in the blueprint tree, because the current Crew manifest schema requires a JSON agent definition.
+
+
+## 13. Backlog items closed in this pass
+
+- `FIXED` Crawler now infers real accessibility roles, emits `role=<role>[name="..."]` locators, keeps the data-anchor locator as a fallback, captures a Playwright ARIA snapshot per state, and treats `aria-dangerous` as a destructive signal.
+- `FIXED` SSRF validation now resolves DNS, blocks private and metadata addresses for every resolved IP, blocks private IP literals and IPv6 loopback and unique-local ranges, re-validates the resolved address after redirects, and exempts only the configured specimen origin.
+- `FIXED` Live MCP runner now asserts the transition source state before acting, applies tool arguments to matching controls, and reports the observed DOM state instead of the compiled destination.
+- `FIXED` PBT invariants are now substantive: dead-end detection requires a real path back to the initial state, guardrail preservation models approved and unapproved calls, and schema bounds are generated from each tool JSON Schema. Core tests grew from 12 to 16.
+- `FIXED` Compile is now an asynchronous job with `crawling`, `compiling`, and `fuzzing` stages, the specified stage copy, a stop control, a retry control, and a job status endpoint. `POST /api/compile` returns `202` with a job id.
+- `FIXED` The Guardrail interceptor is now a native modal dialog with focus restoration, and the Berth wizard, hold release, and void confirmation overlays are native dialogs.
+- `FIXED` Workbench touch targets reach 44 pixels on small screens, the telemetry bar wraps, and tablet shows the graph and inspector as a two-column split.
+- `FIXED` Export viewer now renders syntax highlighted code without extra dependencies.
+- `FIXED` Crew App backend performs real drift detection by comparing compiled anchors against the live target HTML and records a drift alert per drifted run.
+- `PASS` Full E2E is 14/14 with live Groq and Supabase, typecheck passes, 16/16 core tests pass, and the policy audit is 5/5.
+
+### Still open
+
+- `NOT VERIFIED` A fresh production compile through the new asynchronous job endpoint, because this environment can only issue GET requests against the live site.
+- `NOT VERIFIED` Crew App rendering inside a real Kiro Crew gateway.
+- `PARTIAL` The Next 16 upgrade for the two npm advisories has not been attempted because it is a breaking change.
+- `MISSING` MARKETING.md deliverables that require a person: demo video, Devpost write-up, social post, blog post.
