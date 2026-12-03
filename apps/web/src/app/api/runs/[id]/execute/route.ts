@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { GuardrailError, executeLiveTool, getRun } from '@marrow/core';
+import { appendCrewEvent, GuardrailError, executeLiveTool, getRun } from '@marrow/core';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -32,6 +32,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof GuardrailError) {
+      // A guarded transition was attempted without approval. Persist the trap so
+      // the Kiro Crew App can raise a badge and an alert. The event records the
+      // selector and the consequence, which the watcher agent is required to
+      // report on every alert.
+      await appendCrewEvent({
+        runId: run.id,
+        kind: 'guardrail_alert',
+        message: `Guardrail blocked ${error.detail.toolName} (${error.detail.selector}) on ${error.detail.targetUrl}: ${error.detail.consequence}`,
+      }).catch(() => undefined);
       return NextResponse.json(
         { error: error.code, code: error.code, detail: error.detail },
         { status: error.status },

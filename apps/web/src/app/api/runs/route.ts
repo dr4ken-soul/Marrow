@@ -1,8 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { compileTarget, listRuns } from '@marrow/core';
+import { corsPreflight, withCors } from '@/lib/cors';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+
+export async function OPTIONS() {
+  return corsPreflight();
+}
 
 export async function GET(request: NextRequest) {
   let seedError: string | undefined;
@@ -14,5 +19,5 @@ export async function GET(request: NextRequest) {
       seedError = error instanceof Error ? error.message : 'Seed compile failed';
     }
   }
-  return NextResponse.json({ runs: await listRuns(), seedError }, { headers: { 'access-control-allow-origin': '*' } });
+  return NextResponse.json({ runs: await listRuns(), seedError }, { headers: withCors() });
 }

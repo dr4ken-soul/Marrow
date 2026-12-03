@@ -1,54 +1,53 @@
-export type CompileStage = 'queued' | 'crawling' | 'compiling' | 'fuzzing' | 'ready' | 'error' | 'cancelled';
+import {
+  createCompileJobId,
+  getCompileJob,
+  listCompileJobs,
+  pruneCompileJobs,
+  saveCompileJob,
+  updateCompileJob,
+} from '@marrow/core';
+import type { CompileJob, CompileStage } from '@marrow/core';
 
-export interface CompileJob {
-  id: string;
-  targetUrl: string;
-  stage: CompileStage;
-  runId?: string;
-  error?: string;
-  cancelled: boolean;
-  createdAt: string;
-}
+export type { CompileJob, CompileStage };
 
-const jobs = new Map<string, CompileJob>();
 const MAX_JOBS = 50;
 
-export function createJob(targetUrl: string): CompileJob {
+/**
+ * Compile jobs live in the persistence layer (SQLite or Supabase), not in process
+ * memory. Serverless isolates are recycled between requests, so an in-memory map
+ * would 404 on every `GET /api/compile?jobId=` poll and make cancel a no-op.
+ */
+export async function createJob(targetUrl: string): Promise<CompileJob> {
+  const now = new Date().toISOString();
   const job: CompileJob = {
-    id: randomId(),
+    id: createCompileJobId(),
     targetUrl,
     stage: 'queued',
     cancelled: false,
-    createdAt: new Date().toISOString(),
+    attempts: 0,
+    createdAt: now,
+    updatedAt: now,
   };
-  jobs.set(job.id, job);
-  if (jobs.size > MAX_JOBS) {
-    const oldest = [...jobs.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
-    if (oldest) jobs.delete(oldest.id);
-  }
+  await saveCompileJob(job);
+  await pruneCompileJobs(MAX_JOBS);
   return job;
 }
 
-export function getJob(id: string): CompileJob | undefined {
-  return jobs.get(id);
+export async function getJob(id: string): Promise<CompileJob | null> {
+  return getCompileJob(id);
 }
 
-export function cancelJob(id: string): CompileJob | undefined {
-  const job = jobs.get(id);
-  if (job) {
-    job.cancelled = true;
-    if (job.stage !== 'ready' && job.stage !== 'error') job.stage = 'cancelled';
-  }
-  return job;
+export async function listJobs(limit = MAX_JOBS): Promise<CompileJob[]> {
+  return listCompileJobs(limit);
 }
 
-export function updateJob(id: string, patch: Partial<CompileJob>): CompileJob | undefined {
-  const job = jobs.get(id);
-  if (!job) return undefined;
-  Object.assign(job, patch);
-  return job;
+export async function cancelJob(id: string): Promise<CompileJob | null> {
+  const job = await getCompileJob(id);
+  if (!job) return null;
+  const cancelled = await updateCompileJob(id, { cancelled: true, stage: 'cancelled' });
+  return cancelled;
 }
 
-function randomId(): string {
-  return `job_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+export async function updateJob(id: string, patch: Partial<CompileJob>): Promise<CompileJob | null> {
+  return updateCompileJob(id, patch);
 }

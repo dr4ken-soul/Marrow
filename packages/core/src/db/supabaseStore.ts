@@ -7,6 +7,9 @@ import type {
   BerthState,
   CompiledRun,
   CompiledRunSummary,
+  CompileJob,
+  CompileJobPatch,
+  CompileStage,
   CrewEvent,
 } from '../types/index.ts';
 
@@ -241,6 +244,69 @@ export async function listCrewEvents(limit = 50): Promise<CrewEvent[]> {
     message: row.message,
     createdAt: row.created_at,
   }));
+}
+
+function rowToJob(row: Record<string, unknown>): CompileJob {
+  return {
+    id: String(row.id),
+    targetUrl: String(row.target_url),
+    stage: String(row.stage) as CompileStage,
+    runId: row.run_id ? String(row.run_id) : undefined,
+    error: row.error ? String(row.error) : undefined,
+    cancelled: row.cancelled === true || row.cancelled === 'true' || Number(row.cancelled ?? 0) === 1,
+    attempts: Number(row.attempts ?? 0),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at ?? row.created_at),
+  };
+}
+
+export async function saveCompileJob(job: CompileJob): Promise<CompileJob> {
+  await request('compile_jobs?on_conflict=id', {
+    method: 'POST',
+    body: JSON.stringify([{
+      id: job.id,
+      target_url: job.targetUrl,
+      stage: job.stage,
+      run_id: job.runId ?? null,
+      error: job.error ?? null,
+      cancelled: job.cancelled,
+      attempts: job.attempts,
+      created_at: job.createdAt,
+      updated_at: job.updatedAt,
+    }]),
+  }, 'resolution=merge-duplicates,return=minimal');
+  return job;
+}
+
+export async function getCompileJob(id: string): Promise<CompileJob | null> {
+  const rows = await request<Array<Record<string, unknown>>>(
+    `compile_jobs?id=eq.${encodeURIComponent(id)}&select=*&limit=1`,
+  );
+  return rows[0] ? rowToJob(rows[0]) : null;
+}
+
+export async function updateCompileJob(id: string, patch: CompileJobPatch): Promise<CompileJob | null> {
+  const existing = await getCompileJob(id);
+  if (!existing) return null;
+  const merged: CompileJob = { ...existing, ...patch, id, updatedAt: new Date().toISOString() };
+  return saveCompileJob(merged);
+}
+
+export async function listCompileJobs(limit = 50): Promise<CompileJob[]> {
+  const rows = await request<Array<Record<string, unknown>>>(
+    `compile_jobs?select=*&order=created_at.desc&limit=${limit}`,
+  );
+  return rows.map(rowToJob);
+}
+
+export async function pruneCompileJobs(keep = 50): Promise<number> {
+  const rows = await request<Array<{ id: string }>>(
+    `compile_jobs?select=id&order=created_at.desc&offset=${keep}`,
+  );
+  if (rows.length === 0) return 0;
+  const ids = rows.map((row) => row.id).join(',');
+  await request(`compile_jobs?id=in.(${encodeURIComponent(ids)})`, { method: 'DELETE' }, 'return=minimal');
+  return rows.length;
 }
 
 export async function resetBerthSessionState(sessionId: string): Promise<BerthState> {

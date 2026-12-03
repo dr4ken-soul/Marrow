@@ -41,6 +41,21 @@ create table if not exists public.crew_events (
 );
 create index if not exists idx_crew_events_created on public.crew_events (created_at desc);
 
+-- Compile job state survives serverless isolate recycling so GET /api/compile?jobId=
+-- and DELETE /api/compile?jobId= keep working across requests.
+create table if not exists public.compile_jobs (
+  id text primary key,
+  target_url text not null,
+  stage text not null,
+  run_id text,
+  error text,
+  cancelled boolean not null default false,
+  attempts integer not null default 0,
+  created_at timestamptz not null,
+  updated_at timestamptz not null
+);
+create index if not exists idx_compile_jobs_created on public.compile_jobs (created_at desc);
+
 -- Service role is required by the server and bypasses RLS. No public browser
 -- credentials or anonymous read/write policies are created here.
 alter table public.runs enable row level security;
@@ -48,6 +63,7 @@ alter table public.berth_sessions enable row level security;
 alter table public.berth_manifests enable row level security;
 alter table public.berth_templates enable row level security;
 alter table public.crew_events enable row level security;
+alter table public.compile_jobs enable row level security;
 
 -- Explicit Data API privileges for the server-side secret key.
 grant select, insert, update, delete on table
@@ -55,5 +71,6 @@ grant select, insert, update, delete on table
   public.berth_sessions,
   public.berth_manifests,
   public.berth_templates,
-  public.crew_events
+  public.crew_events,
+  public.compile_jobs
 to service_role;

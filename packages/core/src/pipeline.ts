@@ -13,7 +13,8 @@ export interface CompileOptions {
   sessionCookie?: { name: string; value: string; url: string };
   crawl?: CrawlResult;
   onStage?: (stage: 'crawling' | 'compiling' | 'fuzzing') => void;
-  isCancelled?: () => boolean;
+  /** May be sync or async so the caller can read persisted job state. */
+  isCancelled?: () => boolean | Promise<boolean>;
 }
 
 export class CompileCancelledError extends Error {
@@ -23,14 +24,18 @@ export class CompileCancelledError extends Error {
   }
 }
 
+async function cancelled(options: CompileOptions): Promise<boolean> {
+  return (await options.isCancelled?.()) === true;
+}
+
 export async function compileTarget(targetUrl: string, options: CompileOptions = {}): Promise<CompiledRun> {
   options.onStage?.('crawling');
-  if (options.isCancelled?.()) throw new CompileCancelledError();
+  if (await cancelled(options)) throw new CompileCancelledError();
   const crawl = options.crawl ?? (await crawlTarget(targetUrl, {
     maxDepth: options.maxDepth ?? 3,
     sessionCookie: options.sessionCookie,
   }));
-  if (options.isCancelled?.()) throw new CompileCancelledError();
+  if (await cancelled(options)) throw new CompileCancelledError();
   options.onStage?.('compiling');
   const graph = buildGraph(crawl);
   const earsMarkdown = generateEars(graph.states, graph.transitions);
@@ -43,7 +48,7 @@ export async function compileTarget(targetUrl: string, options: CompileOptions =
     tool.description = enrichment.toolDescriptions[tool.name] ?? tool.description;
   }
 
-  if (options.isCancelled?.()) throw new CompileCancelledError();
+  if (await cancelled(options)) throw new CompileCancelledError();
   options.onStage?.('fuzzing');
   const pbtReport = verifyStatechart({
     states: graph.states,

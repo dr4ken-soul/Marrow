@@ -1,8 +1,9 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { classifyDestructive } from './guardrail.ts';
+import { escapeLocatorName, selectDisambiguationToken } from './roleLocator.ts';
 import type { AriaAnchor } from '../types/index.ts';
 
 const PRIVATE_IPV4 = /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/;
@@ -119,24 +120,82 @@ export function inferRole(tag: string, explicitRole: string | null, inputType: s
 }
 
 export function roleLocator(role: string, name: string): string {
-  const escaped = name.replace(/"/g, '\\"');
-  return `role=${role}[name="${escaped}"]`;
+  return `role=${role}[name="${escapeLocatorName(name)}"]`;
 }
 
-export async function extractAriaAnchors(page: Page): Promise<AriaAnchor[]> {
-  const elements = page.locator('button, a[href], input, select, textarea, [role="button"]');
-  const count = await elements.count();
-  const anchors: AriaAnchor[] = [];
+/**
+ * Parses the first line of a Playwright ARIA snapshot.
+ *
+ * `locator.ariaSnapshot()` renders the accessibility tree for the subtree
+ * rooted at that element, so the first line describes the element itself:
+ *
+ *   - button "Register Manifest"
+ *   - row "BRTH1100236 Aster Mariner 31.2 Hold BL-2026-00421 Inspect"
+ *   - textbox "Search container manifests"
+ *
+ * The name is computed by Playwright's own accessible-name algorithm, which is
+ * exactly what the `role=` selector engine matches against, so a name read
+ * here will resolve through `getByRole`.
+ */
+export function parseAriaSnapshotIdentity(snapshot: string): { role: string; name: string } | null {
+  const firstLine = (snapshot.split('\n')[0] ?? '').trim();
+  const match = /^-\s+([a-zA-Z][\w-]*)(?:\s+"((?:[^"\\]|\\.)*)")?/.exec(firstLine);
+  if (!match) return null;
+  const role = match[1]!;
+  const name = (match[2] ?? '').replace(/\\(["\\])/g, '$1');
+  return { role, name };
+}
 
-  for (let index = 0; index < count && anchors.length < 120; index += 1) {
-    const element = elements.nth(index);
-    const data = await element.evaluate((node) => {
+/** Roles that can act as an ancestor scope for disambiguation. */
+const SCOPE_ROLES = new Set([
+  'row',
+  'cell',
+  'columnheader',
+  'rowheader',
+  'listitem',
+  'gridcell',
+  'region',
+  'group',
+  'article',
+  'form',
+  'table',
+  'navigation',
+  'dialog',
+  'tablist',
+  'tabpanel',
+  'menu',
+  'menubar',
+  'listbox',
+  'tree',
+  'treeitem',
+  'main',
+  'banner',
+  'complementary',
+]);
+
+interface ElementMeta {
+  role: string;
+  inputType: string;
+  domName: string;
+  id: string;
+  disabled: boolean;
+  placeholder: string;
+  transitionIntent?: string;
+  ariaDangerous: boolean;
+  nextState?: string;
+  probeable: boolean;
+  type: string;
+}
+
+async function readElementMeta(element: Locator): Promise<ElementMeta | null> {
+  return element
+    .evaluate((node) => {
       const item = node as HTMLElement;
       const input = item as HTMLInputElement;
       return {
         role: item.getAttribute('role') ?? item.tagName.toLowerCase(),
         inputType: input.type ?? '',
-        name: item.getAttribute('aria-label') ?? (item.textContent ?? '').replace(/\s+/g, ' ').trim() ?? '',
+        domName: item.getAttribute('aria-label') ?? (item.textContent ?? '').replace(/\s+/g, ' ').trim() ?? '',
         id: item.getAttribute('data-anchor-id') ?? item.id ?? '',
         disabled: item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true',
         placeholder: item.getAttribute('placeholder') ?? '',
@@ -146,29 +205,212 @@ export async function extractAriaAnchors(page: Page): Promise<AriaAnchor[]> {
         probeable: item.getAttribute('data-probe') !== 'false',
         type: input.type ?? '',
       };
-    }).catch(() => null);
-    if (!data) continue;
+    })
+    .catch(() => null);
+}
 
-    const name = data.name || data.placeholder || data.id;
+/** Reads role and accessible name straight from the accessibility tree. */
+async function accessibleIdentity(element: Locator): Promise<{ role: string; name: string } | null> {
+  try {
+    const snapshot = await element.ariaSnapshot({ timeout: 3000 });
+    const parsed = parseAriaSnapshotIdentity(snapshot);
+    if (parsed && parsed.role && parsed.role !== 'generic') return parsed;
+  } catch {
+    // Fall back to the DOM-derived name.
+  }
+  return null;
+}
+
+interface ScopeCandidate {
+  role: string;
+  name: string;
+}
+
+/**
+ * Walks the ancestor chain of an element and returns the role and accessible
+ * name of each ancestor, closest first.
+ *
+ * Playwright exposes the ancestors of an element through the `..` selector,
+ * and each ancestor's own ARIA snapshot carries the accessible name that the
+ * role engine would match against.
+ */
+export async function ancestorScopes(element: Locator, maxLevels = 4): Promise<ScopeCandidate[]> {
+  const scopes: ScopeCandidate[] = [];
+  let current = element;
+  for (let level = 0; level < maxLevels; level += 1) {
+    current = current.locator('..');
+    let snapshot: string;
+    try {
+      snapshot = await current.ariaSnapshot({ timeout: 3000 });
+    } catch {
+      break;
+    }
+    const parsed = parseAriaSnapshotIdentity(snapshot);
+    if (!parsed || !parsed.role || parsed.role === 'generic') {
+      scopes.push({ role: '', name: '' });
+      continue;
+    }
+    scopes.push({ role: parsed.role, name: parsed.name });
+  }
+  return scopes;
+}
+
+/**
+ * Resolves a locator that is guaranteed to match exactly one element.
+ *
+ * Preference order, matching the blueprint's `getByRole(role, { name })`
+ * requirement:
+ *   1. `role=<role>[name="<name>"]` when the accessible name is unique.
+ *   2. `role=<ancestor>[name*="<token>"] >> role=<role>[name="<name>"]` when
+ *      an ancestor scope identifies the element uniquely.
+ *   3. `role=<role>[name="<name>"] >> nth=<index>` as a positional fallback.
+ *   4. The `[data-anchor-id]` selector as a last resort.
+ */
+async function resolveLocator(
+  page: Page,
+  element: Locator,
+  role: string,
+  name: string,
+  dataLocator?: string,
+): Promise<string> {
+  const exact = `role=${role}[name="${escapeLocatorName(name)}"]`;
+
+  const exactCount = await page.locator(exact).count().catch(() => 0);
+  if (exactCount === 1) return exact;
+
+  // Try ancestor scopes, closest ancestor first.
+  const scopes = await ancestorScopes(element);
+  for (const scope of scopes) {
+    if (!scope.role || !scope.name || !SCOPE_ROLES.has(scope.role)) continue;
+    for (const token of scope.name.split(/\s+/).filter(Boolean)) {
+      const candidate = `role=${scope.role}[name*="${escapeLocatorName(token)}"] >> ${exact}`;
+      const count = await page.locator(candidate).count().catch(() => 0);
+      if (count === 1) return candidate;
+    }
+  }
+
+  // Positional fallback: find where this element sits among the role matches.
+  const index = await indexWithinRoleMatches(page, element, exact);
+  if (index >= 0) {
+    const positional = `${exact} >> nth=${index}`;
+    const count = await page.locator(positional).count().catch(() => 0);
+    if (count === 1) return positional;
+  }
+
+  if (dataLocator) {
+    const dataCount = await page.locator(dataLocator).count().catch(() => 0);
+    if (dataCount === 1) return dataLocator;
+  }
+
+  return exact;
+}
+
+/**
+ * Index of `element` inside the set of elements matched by the role locator.
+ *
+ * Returns -1 when the element cannot be located in that set.
+ */
+async function indexWithinRoleMatches(page: Page, element: Locator, locator: string): Promise<number> {
+  const marker = `marrow-probe-${randomUUID()}`;
+  const tagged = await element
+    .evaluate((node, tag) => {
+      node.setAttribute('data-marrow-probe', tag);
+      return true;
+    }, marker)
+    .catch(() => false);
+  if (!tagged) return -1;
+  try {
+    const matches = await page.locator(locator).all();
+    for (let index = 0; index < matches.length; index += 1) {
+      const hit = await matches[index]!
+        .evaluate((node, tag) => node.getAttribute('data-marrow-probe') === tag, marker)
+        .catch(() => false);
+      if (hit) return index;
+    }
+    return -1;
+  } catch {
+    return -1;
+  } finally {
+    await element
+      .evaluate((node) => node.removeAttribute('data-marrow-probe'))
+      .catch(() => undefined);
+  }
+}
+
+/**
+ * Extracts the interactive anchors of the page from the accessibility tree.
+ *
+ * Every anchor carries a deterministic role + accessible-name locator as
+ * required by blueprint section 4.1, and keeps the `[data-anchor-id]`
+ * selector as a fallback for elements whose accessible name cannot be
+ * resolved uniquely.
+ */
+export async function extractAriaAnchors(page: Page): Promise<AriaAnchor[]> {
+  const elements = page.locator(
+    'button, a[href], input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="link"]',
+  );
+  const count = await elements.count();
+  const anchors: AriaAnchor[] = [];
+
+  type Pending = {
+    element: Locator;
+    role: string;
+    name: string;
+    meta: ElementMeta;
+    domIndex: number;
+  };
+
+  const pending: Pending[] = [];
+
+  for (let index = 0; index < count && pending.length < 120; index += 1) {
+    const element = elements.nth(index);
+    const meta = await readElementMeta(element);
+    if (!meta) continue;
+
+    const identity = await accessibleIdentity(element);
+    const role = identity?.role ?? inferRole(meta.role, null, meta.inputType);
+    const name = identity?.name || meta.domName || meta.placeholder || meta.id;
     if (!name) continue;
-    const role = inferRole(data.role, null, data.inputType);
-    const verdict = classifyDestructive(name, [data.id, data.type, data.ariaDangerous ? 'aria-dangerous' : '']);
-    const box = await element.boundingBox().catch(() => null);
+
+    pending.push({ element, role, name, meta, domIndex: index });
+  }
+
+  // Resolve every locator independently: the resolver verifies the count of
+  // the candidate against the live DOM, so ambiguity is handled per element.
+  for (const item of pending) {
+    const dataLocator = item.meta.id ? `[data-anchor-id="${item.meta.id}"]` : undefined;
+    const locator = await resolveLocator(page, item.element, item.role, item.name, dataLocator);
+
+    const verdict = classifyDestructive(item.name, [
+      item.meta.id,
+      item.meta.type,
+      item.meta.ariaDangerous ? 'aria-dangerous' : '',
+    ]);
+    const box = await item.element.boundingBox().catch(() => null);
     anchors.push({
-      id: data.id || `anchor-${index}`,
-      role,
-      name,
-      locator: roleLocator(role, name),
-      dataLocator: data.id ? `[data-anchor-id="${data.id}"]` : undefined,
-      disabled: data.disabled,
+      id: item.meta.id || `anchor-${item.domIndex}`,
+      role: item.role,
+      name: item.name,
+      locator,
+      dataLocator,
+      disabled: item.meta.disabled,
       isDestructive: verdict.isDestructive,
       guardReason: verdict.guardReason,
-      transitionIntent: data.transitionIntent,
-      nextState: data.nextState,
-      probeable: data.probeable,
+      transitionIntent: item.meta.transitionIntent,
+      nextState: item.meta.nextState,
+      probeable: item.meta.probeable,
       boundingBox: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : undefined,
     });
   }
+
+  await page
+    .evaluate(() => {
+      document.querySelectorAll('[data-marrow-probe]').forEach((node) => {
+        node.removeAttribute('data-marrow-probe');
+      });
+    })
+    .catch(() => undefined);
+
   return anchors;
 }
 
@@ -191,6 +433,7 @@ export async function extractDomStateHash(page: Page): Promise<{ hash: string; m
   return { hash, marker: snapshot.marker };
 }
 
+/** Full accessibility tree of the page, as required by blueprint section 4.1. */
 export async function captureAriaSnapshot(page: Page): Promise<string | undefined> {
   try {
     return (await page.locator('body').ariaSnapshot()).slice(0, 20000);

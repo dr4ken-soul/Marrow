@@ -8,6 +8,9 @@ import type {
   BerthState,
   CompiledRun,
   CompiledRunSummary,
+  CompileJob,
+  CompileJobPatch,
+  CompileStage,
   CrewEvent,
 } from '../types/index.ts';
 
@@ -85,6 +88,19 @@ function initSchema(db: DatabaseSync): void {
       message TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS compile_jobs (
+      id TEXT PRIMARY KEY,
+      target_url TEXT NOT NULL,
+      stage TEXT NOT NULL,
+      run_id TEXT,
+      error TEXT,
+      cancelled INTEGER NOT NULL DEFAULT 0,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_compile_jobs_created ON compile_jobs(created_at DESC);
   `);
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM berth_templates').get() as { n: number };
@@ -255,6 +271,75 @@ export function listCrewEvents(limit = 50): CrewEvent[] {
     message: row.message,
     createdAt: row.created_at,
   }));
+}
+
+function rowToJob(row: Record<string, unknown>): CompileJob {
+  return {
+    id: String(row.id),
+    targetUrl: String(row.target_url),
+    stage: String(row.stage) as CompileStage,
+    runId: row.run_id ? String(row.run_id) : undefined,
+    error: row.error ? String(row.error) : undefined,
+    cancelled: Number(row.cancelled ?? 0) === 1,
+    attempts: Number(row.attempts ?? 0),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function saveCompileJob(job: CompileJob): CompileJob {
+  getDb()
+    .prepare(
+      `INSERT INTO compile_jobs (id, target_url, stage, run_id, error, cancelled, attempts, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET target_url = excluded.target_url,
+         stage = excluded.stage, run_id = excluded.run_id, error = excluded.error,
+         cancelled = excluded.cancelled, attempts = excluded.attempts,
+         created_at = excluded.created_at, updated_at = excluded.updated_at`,
+    )
+    .run(
+      job.id,
+      job.targetUrl,
+      job.stage,
+      job.runId ?? null,
+      job.error ?? null,
+      job.cancelled ? 1 : 0,
+      job.attempts,
+      job.createdAt,
+      job.updatedAt,
+    );
+  return job;
+}
+
+export function getCompileJob(id: string): CompileJob | null {
+  const row = getDb().prepare('SELECT * FROM compile_jobs WHERE id = ?').get(id) as
+    | Record<string, unknown>
+    | undefined;
+  return row ? rowToJob(row) : null;
+}
+
+export function updateCompileJob(id: string, patch: CompileJobPatch): CompileJob | null {
+  const existing = getCompileJob(id);
+  if (!existing) return null;
+  const merged: CompileJob = { ...existing, ...patch, id, updatedAt: new Date().toISOString() };
+  return saveCompileJob(merged);
+}
+
+export function listCompileJobs(limit = 50): CompileJob[] {
+  const rows = getDb()
+    .prepare('SELECT * FROM compile_jobs ORDER BY created_at DESC LIMIT ?')
+    .all(limit) as Array<Record<string, unknown>>;
+  return rows.map(rowToJob);
+}
+
+export function pruneCompileJobs(keep = 50): number {
+  const rows = getDb()
+    .prepare('SELECT id FROM compile_jobs ORDER BY created_at DESC LIMIT -1 OFFSET ?')
+    .all(keep) as Array<{ id: string }>;
+  if (rows.length === 0) return 0;
+  const remove = getDb().prepare('DELETE FROM compile_jobs WHERE id = ?');
+  for (const row of rows) remove.run(row.id);
+  return rows.length;
 }
 
 export { classifyDestructive };

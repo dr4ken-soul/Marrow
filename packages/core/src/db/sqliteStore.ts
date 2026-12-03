@@ -4,6 +4,8 @@ import type {
   BerthState,
   CompiledRun,
   CompiledRunSummary,
+  CompileJob,
+  CompileJobPatch,
   CrewEvent,
 } from '../types/index.ts';
 
@@ -60,4 +62,34 @@ export async function resetBerthSessionState(sessionId: string): Promise<BerthSt
   return persistenceMode() === 'supabase'
     ? remote.resetBerthSessionState(sessionId)
     : local.resetBerthSessionState(sessionId);
+}
+
+export async function saveCompileJob(job: CompileJob): Promise<CompileJob> {
+  return persistenceMode() === 'supabase' ? remote.saveCompileJob(job) : local.saveCompileJob(job);
+}
+
+export async function getCompileJob(id: string): Promise<CompileJob | null> {
+  return persistenceMode() === 'supabase' ? remote.getCompileJob(id) : local.getCompileJob(id);
+}
+
+export async function updateCompileJob(id: string, patch: CompileJobPatch): Promise<CompileJob | null> {
+  return persistenceMode() === 'supabase'
+    ? remote.updateCompileJob(id, patch)
+    : local.updateCompileJob(id, patch);
+}
+
+export async function listCompileJobs(limit = 50): Promise<CompileJob[]> {
+  return persistenceMode() === 'supabase' ? remote.listCompileJobs(limit) : local.listCompileJobs(limit);
+}
+
+export async function pruneCompileJobs(keep = 50): Promise<number> {
+  return persistenceMode() === 'supabase' ? remote.pruneCompileJobs(keep) : local.pruneCompileJobs(keep);
+}
+
+/**
+ * Stable, sortable-ish identifier for a compile job. The random suffix prevents
+ * guessable job ids; the timestamp prefix keeps ids readable in logs.
+ */
+export function createCompileJobId(): string {
+  return `job_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }

@@ -126,6 +126,30 @@ export interface CrewEvent {
   createdAt: string;
 }
 
+export type CompileStage =
+  | 'queued'
+  | 'crawling'
+  | 'compiling'
+  | 'fuzzing'
+  | 'ready'
+  | 'error'
+  | 'cancelled';
+
+export interface CompileJob {
+  id: string;
+  targetUrl: string;
+  stage: CompileStage;
+  runId?: string;
+  error?: string;
+  cancelled: boolean;
+  createdAt: string;
+  updatedAt: string;
+  attempts: number;
+  lastTargetUrl?: string;
+}
+
+export type CompileJobPatch = Partial<Omit<CompileJob, 'id'>>;
+
 export interface ObservedState {
   id: string;
   domStateHash: string;
