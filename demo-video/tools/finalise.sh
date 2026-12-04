@@ -6,7 +6,7 @@ cd "$ROOT"
 CHROME=/opt/playwright/chromium-1255/chrome-linux64/chrome
 
 # 1. make sure every chunk exists and has the expected frame count
-EXPECTED="480 600 600 720 780 720 720 300"
+EXPECTED="480 600 660 720 780 720 720 300"
 i=0
 for want in $EXPECTED; do
   i=$((i+1))
