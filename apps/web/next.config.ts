@@ -8,7 +8,6 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/**': ['./node_modules/playwright-core/browsers.json'],
   },
-  eslint: { ignoreDuringBuilds: true },
 };
 
 export default nextConfig;
