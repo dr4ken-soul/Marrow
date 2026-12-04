@@ -59,6 +59,13 @@ It registers the **Marrow Watcher** app (`apps/crew-app/app.json`): a 30 minute 
 
 The app ships a Node backend that proxies those routes, so it runs on the host's own namespace and needs no keys. Two operator steps follow the install: trust the app in **Settings -> Security -> Third-party apps** (or the App Store prompt), then **Enable** it. The backend reads the public deployment by default; point it elsewhere with `MARROW_API_URL` or a base URL written to `$KIROCREW_HOME/marrow/api-base`.
 
+## Screenshots
+
+- [Marrow Watcher inside Kiro Crew (dashboard view)](docs/screenshots/kiro-crew-marrow-watcher-dashboard.png)
+- [Marrow Watcher app panel (close-up)](docs/screenshots/kiro-crew-marrow-watcher-panel.png)
+
+Both are real captures of the installed Crew app: the compiled targets, the Guardrail action counters, the DOM drift panel and the persisted Crew event feed are the same data the web workbench shows.
+
 ## Kiro artifacts
 
 `.kiro/` holds EARS specs, steering documents, and agent save hooks, and is intentionally tracked in git.
