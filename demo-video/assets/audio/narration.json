@@ -1,0 +1,10 @@
+{
+  "1": "This is a working freight and customs portal. It has no A P I. Every action lives in the D O M: a table, a modal, a button.",
+  "2": "But a screenshot cannot name a control, cannot prove what changed, and cannot tell Cancel from Void. Marrow starts from the accessibility tree instead, and gives every control a role and a name.",
+  "3": "Point Marrow at the portal and it crawls the live accessibility tree, compiles a W3C S C X M L statechart, writes E A R S requirements, and fuzzes the result with fast check.",
+  "4": "Each tool gets a typed schema. The runner validates the arguments, fills the real controls, and reports the state it actually observed, not the state it expected.",
+  "5": "Destructive actions stop. The void tool is blocked with a four-oh-nine and a dialog naming the selector and the consequence. Nothing runs until a human approves with the token.",
+  "6": "Every run exports a typed M C P server, the statechart, the E A R S spec, the property tests, and a Kiro Power manifest. The generated server is typechecked, and its tests are run before you get it.",
+  "7": "And the Kiro Crew app keeps watching after the demo, running scheduled drift checks and surfacing Guardrail alerts. One command installs the app, and every export ships a Kiro Power manifest.",
+  "8": "Marrow compiles any portal with no A P I into a formal statechart and a typed M C P server. It never approves a guarded action for you."
+}

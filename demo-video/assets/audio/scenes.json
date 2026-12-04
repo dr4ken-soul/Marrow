@@ -1,0 +1,66 @@
+[
+  {
+    "id": 1,
+    "name": "The portal with no API",
+    "startSec": 0,
+    "endSec": 16,
+    "ground": "light",
+    "accent": "amber"
+  },
+  {
+    "id": 2,
+    "name": "Why screenshots fail",
+    "startSec": 16,
+    "endSec": 36,
+    "ground": "dark",
+    "accent": "amber"
+  },
+  {
+    "id": 3,
+    "name": "Crawl, compile, verify",
+    "startSec": 36,
+    "endSec": 58,
+    "ground": "dark",
+    "accent": "emerald"
+  },
+  {
+    "id": 4,
+    "name": "Typed arguments, real execution",
+    "startSec": 58,
+    "endSec": 82,
+    "ground": "dark",
+    "accent": "emerald"
+  },
+  {
+    "id": 5,
+    "name": "The Guardrail trap",
+    "startSec": 82,
+    "endSec": 108,
+    "ground": "black",
+    "accent": "crimson"
+  },
+  {
+    "id": 6,
+    "name": "What you get, and how it is checked",
+    "startSec": 108,
+    "endSec": 132,
+    "ground": "dark",
+    "accent": "emerald"
+  },
+  {
+    "id": 7,
+    "name": "What it is, and what it refuses",
+    "startSec": 132,
+    "endSec": 156,
+    "ground": "dark",
+    "accent": "emerald"
+  },
+  {
+    "id": 8,
+    "name": "Endcard",
+    "startSec": 156,
+    "endSec": 166,
+    "ground": "dark",
+    "accent": "bone"
+  }
+]

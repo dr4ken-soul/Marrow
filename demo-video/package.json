@@ -1,0 +1,17 @@
+{
+  "name": "marrow-demo-video",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "still": "remotion still src/index.ts MarrowDemo out/still.png --frame=0",
+    "render": "remotion render src/index.ts MarrowDemo out/marrow-demo.mp4 --codec=h264 --crf=17 --concurrency=2 --offthreadvideo-cache-size-in-bytes=402653184",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "remotion": "4.0.548"
+  }
+}

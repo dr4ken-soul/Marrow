@@ -1,0 +1,38 @@
+import { chromium } from '/root/Marrow/node_modules/playwright/index.mjs';
+import { mkdirSync, readdirSync, copyFileSync } from 'node:fs';
+import path from 'node:path';
+const OUT = '/root/Marrow/demo-video/assets/footage';
+mkdirSync(path.join(OUT, '_tmp_spec'), { recursive: true });
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1,
+  recordVideo: { dir: path.join(OUT, '_tmp_spec'), size: { width: 1920, height: 1080 } } });
+const page = await context.newPage();
+page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+await page.goto('http://localhost:3000/specimen', { waitUntil: 'domcontentloaded' });
+await page.waitForSelector('[data-berth-state]', { timeout: 20000 });
+await page.waitForTimeout(1500);
+console.log('state0', await page.locator('[data-berth-state]').getAttribute('data-berth-state'));
+await page.locator('[data-anchor-id="inspect-MRDW4821930"]').click();
+await page.waitForTimeout(1800);
+console.log('state1', await page.locator('[data-berth-state]').getAttribute('data-berth-state'));
+await page.locator('[data-anchor-id="close-inspect"]').click();
+await page.waitForTimeout(1200);
+await page.locator('[data-anchor-id="register-manifest"]').click();
+await page.waitForTimeout(1600);
+console.log('state2', await page.locator('[data-berth-state]').getAttribute('data-berth-state'));
+await page.locator('[data-anchor-id="input-container-id"]').fill('TEST1234567');
+await page.locator('[data-anchor-id="input-vessel"]').fill('Northbound Kestrel');
+await page.locator('[data-anchor-id="input-weight"]').fill('18.4');
+await page.waitForTimeout(900);
+await page.locator('[data-anchor-id="wizard-continue"]').click();
+await page.waitForTimeout(2000);
+console.log('state3', await page.locator('[data-berth-state]').getAttribute('data-berth-state'));
+await page.waitForTimeout(1200);
+await page.close();
+await context.close();
+const files = readdirSync(path.join(OUT, '_tmp_spec')).filter((f) => f.endsWith('.webm'));
+if (files.length) {
+  copyFileSync(path.join(OUT, '_tmp_spec', files[0]), path.join(OUT, 'specimen-wizard.webm'));
+  console.log('captured specimen-wizard.webm', files[0]);
+} else console.log('NO VIDEO FILE');
+await browser.close();

@@ -1,0 +1,155 @@
+[
+  {
+    "scene": 1,
+    "index": 0,
+    "text": "This is a working freight and customs portal.",
+    "startSec": 0.0,
+    "endSec": 2.72,
+    "startFrame": 0,
+    "endFrame": 82
+  },
+  {
+    "scene": 1,
+    "index": 1,
+    "text": "It has no A P I.",
+    "startSec": 2.72,
+    "endSec": 4.76,
+    "startFrame": 82,
+    "endFrame": 143
+  },
+  {
+    "scene": 1,
+    "index": 2,
+    "text": "Every action lives in the D O M: a table, a modal, a button.",
+    "startSec": 4.76,
+    "endSec": 9.52,
+    "startFrame": 143,
+    "endFrame": 286
+  },
+  {
+    "scene": 2,
+    "index": 0,
+    "text": "But a screenshot cannot name a control, cannot prove what changed, and cannot tell Cancel from Void.",
+    "startSec": 0.0,
+    "endSec": 6.406,
+    "startFrame": 0,
+    "endFrame": 192
+  },
+  {
+    "scene": 2,
+    "index": 1,
+    "text": "Marrow starts from the accessibility tree instead, and gives every control a role and a name.",
+    "startSec": 6.406,
+    "endSec": 12.434,
+    "startFrame": 192,
+    "endFrame": 373
+  },
+  {
+    "scene": 3,
+    "index": 0,
+    "text": "Point Marrow at the portal and it crawls the live accessibility tree, compiles a W3C S C X M L statechart, writes E A R S requirements, and fuzzes the result with fast check.",
+    "startSec": 0.0,
+    "endSec": 12.283,
+    "startFrame": 0,
+    "endFrame": 369
+  },
+  {
+    "scene": 4,
+    "index": 0,
+    "text": "Each tool gets a typed schema.",
+    "startSec": 0.0,
+    "endSec": 2.227,
+    "startFrame": 0,
+    "endFrame": 67
+  },
+  {
+    "scene": 4,
+    "index": 1,
+    "text": "The runner validates the arguments, fills the real controls, and reports the state it actually observed, not the state it expected.",
+    "startSec": 2.227,
+    "endSec": 10.019,
+    "startFrame": 67,
+    "endFrame": 301
+  },
+  {
+    "scene": 5,
+    "index": 0,
+    "text": "Destructive actions stop.",
+    "startSec": 0.0,
+    "endSec": 1.242,
+    "startFrame": 0,
+    "endFrame": 37
+  },
+  {
+    "scene": 5,
+    "index": 1,
+    "text": "The void tool is blocked with a four-oh-nine and a dialog naming the selector and the consequence.",
+    "startSec": 1.242,
+    "endSec": 8.279,
+    "startFrame": 37,
+    "endFrame": 248
+  },
+  {
+    "scene": 5,
+    "index": 2,
+    "text": "Nothing runs until a human approves with the token.",
+    "startSec": 8.279,
+    "endSec": 12.005,
+    "startFrame": 248,
+    "endFrame": 360
+  },
+  {
+    "scene": 6,
+    "index": 0,
+    "text": "Every run exports a typed M C P server, the statechart, the E A R S spec, the property tests, and a Kiro Power manifest.",
+    "startSec": 0.0,
+    "endSec": 9.08,
+    "startFrame": 0,
+    "endFrame": 272
+  },
+  {
+    "scene": 6,
+    "index": 1,
+    "text": "The generated server is typechecked, and its tests are run before you get it.",
+    "startSec": 9.08,
+    "endSec": 14.164,
+    "startFrame": 272,
+    "endFrame": 425
+  },
+  {
+    "scene": 7,
+    "index": 0,
+    "text": "And the Kiro Crew app keeps watching after the demo, running scheduled drift checks and surfacing Guardrail alerts.",
+    "startSec": 0.0,
+    "endSec": 7.22,
+    "startFrame": 0,
+    "endFrame": 217
+  },
+  {
+    "scene": 7,
+    "index": 1,
+    "text": "One command installs the app, and every export ships a Kiro Power manifest.",
+    "startSec": 7.22,
+    "endSec": 12.434,
+    "startFrame": 217,
+    "endFrame": 373
+  },
+  {
+    "scene": 8,
+    "index": 0,
+    "text": "Marrow compiles any portal with no A P I into a formal statechart and a typed M C P server.",
+    "startSec": 0.0,
+    "endSec": 6.398,
+    "startFrame": 0,
+    "endFrame": 192
+  },
+  {
+    "scene": 8,
+    "index": 1,
+    "text": "It never approves a guarded action for you.",
+    "startSec": 6.398,
+    "endSec": 8.673,
+    "startFrame": 192,
+    "endFrame": 260
+  }
+]

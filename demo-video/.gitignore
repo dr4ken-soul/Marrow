@@ -1,0 +1,9 @@
+node_modules/
+out/frames/
+out/chunks/
+out/chunk*.mp4
+out/still-*.png
+out/chk-*.png
+out/dbg-*.png
+analysis/profiles/
+analysis/references/
