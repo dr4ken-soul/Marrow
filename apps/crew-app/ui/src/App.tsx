@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAppEvents, useNavBadge } from '@kirocrew/app-sdk';
+import { useAppApi, useAppEvents, useNavBadge, useNotify } from '@kirocrew/app-sdk';
 import { PageHeader, StatCard, Card, CardTitle, Badge, Btn, EmptyState } from '@kirocrew/app-sdk/ui';
 
 interface DriftReport {
@@ -33,6 +33,8 @@ interface CrewEvent {
 const MARROW_API_URL = 'https://marrow-iota.vercel.app';
 
 export default function App() {
+  const api = useAppApi();
+  const notify = useNotify();
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [events, setEvents] = useState<CrewEvent[]>([]);
   const [lastEvent, setLastEvent] = useState('');
@@ -59,9 +61,11 @@ export default function App() {
         : 'Guardrail approval required';
     setLiveAlerts((current) => [message, ...current].slice(0, 10));
     setLastEvent('Guardrail approval required');
+    notify.notify(`Guardrail approval required: ${message}`);
   });
   useAppEvents('notification', () => {
     setLastEvent('Marrow drift check complete');
+    notify.notify('Marrow drift check complete');
   });
 
   const load = async () => {
@@ -72,7 +76,9 @@ export default function App() {
       setRuns(data.runs ?? []);
       setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load compiled runs');
+      const message = cause instanceof Error ? cause.message : 'Could not load compiled runs';
+      setError(message);
+      notify.notify(`Could not load compiled runs: ${message}`);
     }
   };
 
@@ -84,20 +90,32 @@ export default function App() {
       setEvents(data.events ?? []);
       setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load Crew events');
+      const message = cause instanceof Error ? cause.message : 'Could not load Crew events';
+      setError(message);
+      notify.notify(`Could not load Crew events: ${message}`);
     }
   };
 
   const runDriftCheck = async () => {
     try {
-      const response = await fetch(`${MARROW_API_URL}/api/drift`);
-      if (!response.ok) throw new Error(`Marrow returned ${response.status}`);
-      const data = await response.json() as { reports: DriftReport[]; checkedAt: string };
+      // The Crew runtime exposes the app's own backend over `/api`. The drift
+      // cron runs there, so the app asks the host first and only falls back to
+      // the public Marrow endpoint when the host route is unavailable.
+      let data: { reports: DriftReport[]; checkedAt: string } | undefined;
+      try {
+        data = await api.get<{ reports: DriftReport[]; checkedAt: string }>('/api/crons/marrow-drift-check');
+      } catch {
+        const response = await fetch(`${MARROW_API_URL}/api/drift`);
+        if (!response.ok) throw new Error(`Marrow returned ${response.status}`);
+        data = await response.json() as { reports: DriftReport[]; checkedAt: string };
+      }
       setDrift(data.reports ?? []);
       setDriftCheckedAt(data.checkedAt);
       setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not run the drift check');
+      const message = cause instanceof Error ? cause.message : 'Could not run the drift check';
+      setError(message);
+      notify.notify(`Drift check failed: ${message}`);
     }
   };
 

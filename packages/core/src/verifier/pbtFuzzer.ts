@@ -9,35 +9,114 @@ export interface PbtInput {
   runs?: number;
 }
 
-interface JsonSchemaRule {
+export interface JsonSchemaRule {
   type?: string;
   pattern?: string;
+  minLength?: number;
+  maxLength?: number;
   minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  enum?: unknown[];
   required?: string[];
 }
 
-function schemaRules(tool: CompiledTool): Record<string, JsonSchemaRule> {
+export function schemaRules(tool: CompiledTool): Record<string, JsonSchemaRule> {
   const properties = (tool.inputSchema.properties ?? {}) as Record<string, JsonSchemaRule>;
   return properties;
 }
 
-function canReachInitial(states: ScxmlState[], transitions: ScxmlTransition[], initial: string): Set<string> {
-  const reverse = new Map<string, string[]>();
-  for (const transition of transitions) {
-    reverse.set(transition.fromStateId, [...(reverse.get(transition.fromStateId) ?? []), transition.toStateId]);
+/** True when a value satisfies the JSON Schema rule of a tool property. */
+export function satisfiesRule(value: unknown, rule: JsonSchemaRule | undefined): boolean {
+  if (!rule) return true;
+  if (rule.enum && rule.enum.length > 0) {
+    if (!rule.enum.some((entry) => entry === value)) return false;
   }
-  const reachable = new Set<string>([initial]);
+  if (rule.type === 'integer') {
+    if (typeof value !== 'number' || !Number.isInteger(value)) return false;
+  } else if (rule.type === 'number') {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+  } else if (rule.type === 'boolean') {
+    if (typeof value !== 'boolean') return false;
+  } else if (rule.type === 'string') {
+    if (typeof value !== 'string') return false;
+  }
+  if (rule.type === 'number' || rule.type === 'integer') {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return false;
+    if (rule.minimum !== undefined && numeric < rule.minimum) return false;
+    if (rule.maximum !== undefined && numeric > rule.maximum) return false;
+    if (rule.exclusiveMinimum !== undefined && numeric <= rule.exclusiveMinimum) return false;
+  }
+  if (rule.type === 'string' && typeof value === 'string') {
+    if (rule.minLength !== undefined && value.length < rule.minLength) return false;
+    if (rule.maxLength !== undefined && value.length > rule.maxLength) return false;
+  }
+  if (rule.pattern && !new RegExp(`^(?:${rule.pattern})$`).test(String(value))) return false;
+  return true;
+}
+
+/** Deterministic sample value that satisfies a property rule. */
+export function generateArgumentValue(rule: JsonSchemaRule | undefined, entropy = 20261129): unknown {
+  if (!rule) return 'value';
+  if (rule.enum && rule.enum.length > 0) return rule.enum[0];
+  if (rule.type === 'boolean') return true;
+  if (rule.type === 'integer' || rule.type === 'number') {
+    const minimum = rule.minimum ?? (rule.exclusiveMinimum !== undefined ? rule.exclusiveMinimum + 1 : 0);
+    const maximum = rule.maximum ?? minimum + 10;
+    const candidate = Math.min(Math.max(rule.type === 'integer' ? Math.ceil(minimum) : minimum, minimum), maximum);
+    return candidate;
+  }
+  if (rule.pattern) {
+    try {
+      const expression = new RegExp(`^(?:${rule.pattern})$`);
+      const generated = fc.sample(fc.stringMatching(expression), { seed: entropy, numRuns: 1 })[0];
+      if (generated !== undefined && satisfiesRule(generated, rule)) return generated;
+    } catch {
+      // Fall through to a length-constrained plain string.
+    }
+  }
+  let value = 'value';
+  if (rule.minLength !== undefined && value.length < rule.minLength) value = 'x'.repeat(rule.minLength);
+  if (rule.maxLength !== undefined && value.length > rule.maxLength) value = value.slice(0, rule.maxLength);
+  return value;
+}
+
+/**
+ * Generates a concrete argument object for a tool that satisfies its own JSON
+ * Schema, including integer, boolean, enum, pattern and numeric bounds.
+ */
+export function generateToolArguments(tool: CompiledTool): Record<string, unknown> {
+  const properties = schemaRules(tool);
+  const required = (tool.inputSchema.required ?? []) as string[];
+  const args: Record<string, unknown> = {};
+  for (const name of required) {
+    args[name] = generateArgumentValue(properties[name]);
+  }
+  return args;
+}
+
+function canReachInitial(transitions: ScxmlTransition[], initial: string): Set<string> {
+  // Walk the graph backwards from the initial state. The result is the set of
+  // states that have a real path back to initial, not merely the states that
+  // initial can reach. Those directions differ when a reachable cycle traps
+  // the agent with no cancel, reset, or return edge.
+  const incoming = new Map<string, string[]>();
+  for (const transition of transitions) {
+    incoming.set(transition.toStateId, [...(incoming.get(transition.toStateId) ?? []), transition.fromStateId]);
+  }
+  const canReturn = new Set<string>([initial]);
   const queue = [initial];
   while (queue.length) {
     const current = queue.shift()!;
-    for (const next of reverse.get(current) ?? []) {
-      if (!reachable.has(next)) {
-        reachable.add(next);
-        queue.push(next);
+    for (const previous of incoming.get(current) ?? []) {
+      if (!canReturn.has(previous)) {
+        canReturn.add(previous);
+        queue.push(previous);
       }
     }
   }
-  return reachable;
+  return canReturn;
 }
 
 export function verifyStatechart(input: PbtInput): PbtReport {
@@ -78,9 +157,9 @@ export function verifyStatechart(input: PbtInput): PbtReport {
   }
 
   // 2. No dead-end traps: every non-final state keeps a path back to the initial state.
-  const returnsToInitial = canReachInitial(states, transitions, initial);
+  const returnsToInitial = canReachInitial(transitions, initial);
   for (const state of states) {
-    if (state.isFinal) continue;
+    if (state.isFinal || state.id === initial) continue;
     const outgoing = transitions.filter((transition) => transition.fromStateId === state.id);
     if (outgoing.length === 0) {
       counterexamples.push({
@@ -91,8 +170,7 @@ export function verifyStatechart(input: PbtInput): PbtReport {
       });
       continue;
     }
-    const hasEscape = outgoing.some((transition) => returnsToInitial.has(transition.toStateId));
-    if (!hasEscape) {
+    if (!returnsToInitial.has(state.id)) {
       counterexamples.push({
         invariant: 'no-dead-end-traps',
         sequence: [state.id, ...outgoing.map((transition) => transition.toStateId)],
@@ -132,42 +210,108 @@ export function verifyStatechart(input: PbtInput): PbtReport {
     { numRuns, seed },
   );
 
-  // 4. Input schema bounds: generated arguments must satisfy each tool schema.
+  // 4. Guardrail consistency between the compiled graph and the MCP tools.
+  //    A guarded transition must be backed by a tool that also demands
+  //    approval, and a tool that demands approval must be backed by a guarded
+  //    transition. Otherwise a destructive call could be exposed unguarded.
+  const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
+  if (tools.length > 0) {
+    for (const transition of transitions) {
+      const tool = toolsByName.get(transition.mcpToolName);
+      if (!tool) {
+        if (transition.requiresApproval) {
+          counterexamples.push({
+            invariant: 'guardrail-preservation',
+            sequence: [transition.fromStateId, transition.toStateId],
+            shrunkMinimalCase: [transition.fromStateId, transition.toStateId],
+            message: `Guarded transition ${transition.id} has no compiled MCP tool ${transition.mcpToolName}`,
+          });
+        }
+        continue;
+      }
+      if (transition.requiresApproval !== tool.requiresApproval) {
+        counterexamples.push({
+          invariant: 'guardrail-preservation',
+          sequence: [transition.fromStateId, transition.toStateId],
+          shrunkMinimalCase: [transition.fromStateId, transition.toStateId],
+          message: `Transition ${transition.id} requiresApproval=${transition.requiresApproval} but tool ${tool.name} requiresApproval=${tool.requiresApproval}`,
+        });
+      }
+    }
+    for (const tool of tools) {
+      const transition = transitions.find((item) => item.mcpToolName === tool.name);
+      if (!tool.requiresApproval) continue;
+      if (!transition) {
+        counterexamples.push({
+          invariant: 'guardrail-preservation',
+          sequence: [tool.fromStateId, tool.toStateId],
+          shrunkMinimalCase: [tool.fromStateId, tool.toStateId],
+          message: `Tool ${tool.name} requires approval but has no guarded transition`,
+        });
+        continue;
+      }
+      if (!transition.requiresApproval) {
+        counterexamples.push({
+          invariant: 'guardrail-preservation',
+          sequence: [transition.fromStateId, transition.toStateId],
+          shrunkMinimalCase: [transition.fromStateId, transition.toStateId],
+          message: `Tool ${tool.name} requires approval but transition ${transition.id} is unguarded`,
+        });
+      }
+    }
+  }
+
+  // 5. Input schema bounds: generated arguments must satisfy each tool schema.
   for (const tool of tools) {
     const rules = schemaRules(tool);
     const required = (tool.inputSchema.required ?? []) as string[];
     if (required.length === 0) continue;
     const arbitraries = required.map((name) => {
       const rule = rules[name];
-      if (rule?.type === 'number') {
-        return fc.integer({ min: rule.minimum ?? 0, max: (rule.minimum ?? 0) + 1000 });
-      }
-      if (rule?.pattern) {
+      let arbitrary: fc.Arbitrary<unknown>;
+      if (rule?.type === 'integer') {
+        const minimum = rule.minimum ?? (rule.exclusiveMinimum !== undefined ? rule.exclusiveMinimum + 1 : 0);
+        arbitrary = fc.integer({ min: minimum, max: rule.maximum ?? minimum + 1000 });
+      } else if (rule?.type === 'number') {
+        const minimum = rule.minimum ?? rule.exclusiveMinimum ?? 0;
+        arbitrary = fc.double({ min: minimum, max: rule.maximum ?? minimum + 1000, noNaN: true });
+      } else if (rule?.type === 'boolean') {
+        arbitrary = fc.boolean();
+      } else if (rule?.enum && rule.enum.length > 0) {
+        arbitrary = fc.constantFrom(...rule.enum);
+      } else if (rule?.pattern) {
         try {
-          return fc.stringMatching(new RegExp(rule.pattern));
+          arbitrary = fc.stringMatching(new RegExp(`^(?:${rule.pattern})$`));
         } catch {
-          return fc.string();
+          arbitrary = fc.string({ minLength: rule.minLength ?? 0, maxLength: rule.maxLength });
         }
+      } else {
+        arbitrary = fc.string({ minLength: rule?.minLength ?? 0, maxLength: rule?.maxLength });
       }
-      return fc.string();
+      // Pattern, length and enum constraints compose. Filtering here keeps the
+      // generated search space inside the schema instead of reporting a PBT
+      // failure for values the generator was never supposed to produce.
+      return arbitrary.filter((value) => satisfiesRule(value, rule));
     });
     fc.assert(
-      fc.property(fc.tuple(...arbitraries as [fc.Arbitrary<string | number>, ...fc.Arbitrary<string | number>[]]), (values) => {
-        required.forEach((name, index) => {
-          const rule = rules[name];
-          const value = values[index];
-          if (!rule) return;
-          if (rule.type === 'number') {
-            const numeric = Number(value);
-            if (!Number.isFinite(numeric)) return false;
-            if (rule.minimum !== undefined && numeric < rule.minimum) return false;
-          }
-          if (rule.pattern && !new RegExp(rule.pattern).test(String(value))) return false;
-        });
-        return true;
+      fc.property(fc.tuple(...arbitraries as [fc.Arbitrary<unknown>, ...fc.Arbitrary<unknown>[]]), (values) => {
+        return required.every((name, index) => satisfiesRule(values[index], rules[name]));
       }),
       { numRuns, seed },
     );
+
+    // The deterministic sample generator must also satisfy the schema.
+    const generated = generateToolArguments(tool);
+    for (const name of required) {
+      if (!satisfiesRule(generated[name], rules[name])) {
+        counterexamples.push({
+          invariant: 'input-schema-bounds',
+          sequence: [tool.name],
+          shrunkMinimalCase: [tool.name],
+          message: `Generated argument ${name} for tool ${tool.name} violates its schema`,
+        });
+      }
+    }
   }
 
   return {

@@ -6,6 +6,7 @@ import { emitFiles } from './compiler/mcpEmitter.ts';
 import { buildGraph } from './compiler/scxmlBuilder.ts';
 import { saveRun } from './db/sqliteStore.ts';
 import { verifyStatechart } from './verifier/pbtFuzzer.ts';
+import { withRetries } from './util/retry.ts';
 import type { CompiledRun, CrawlResult } from './types/index.ts';
 
 export interface CompileOptions {
@@ -15,6 +16,12 @@ export interface CompileOptions {
   onStage?: (stage: 'crawling' | 'compiling' | 'fuzzing') => void;
   /** May be sync or async so the caller can read persisted job state. */
   isCancelled?: () => boolean | Promise<boolean>;
+  /** Extra crawl attempts after the first failure. */
+  retries?: number;
+  /** Called before every crawl attempt with the 1-based attempt number. */
+  onAttempt?: (attempt: number) => void;
+  /** Injection point for the crawl stage, used by tests and by the retry path. */
+  crawlProvider?: () => Promise<CrawlResult>;
 }
 
 export class CompileCancelledError extends Error {
@@ -31,10 +38,19 @@ async function cancelled(options: CompileOptions): Promise<boolean> {
 export async function compileTarget(targetUrl: string, options: CompileOptions = {}): Promise<CompiledRun> {
   options.onStage?.('crawling');
   if (await cancelled(options)) throw new CompileCancelledError();
-  const crawl = options.crawl ?? (await crawlTarget(targetUrl, {
-    maxDepth: options.maxDepth ?? 3,
-    sessionCookie: options.sessionCookie,
-  }));
+  const crawl = options.crawl ?? await withRetries(
+    async () => (options.crawlProvider
+      ? options.crawlProvider()
+      : crawlTarget(targetUrl, {
+        maxDepth: options.maxDepth ?? 3,
+        sessionCookie: options.sessionCookie,
+      })),
+    {
+      retries: options.retries ?? 0,
+      delayMs: 1500,
+      onAttempt: options.onAttempt,
+    },
+  );
   if (await cancelled(options)) throw new CompileCancelledError();
   options.onStage?.('compiling');
   const graph = buildGraph(crawl);

@@ -32,3 +32,14 @@ test('blocks private addresses unless explicitly allowed', async () => {
   await assert.rejects(() => assertResolvedAddressIsPublic(new URL('http://169.254.169.254/latest')));
   await assert.doesNotReject(() => assertResolvedAddressIsPublic(new URL('http://127.0.0.1/specimen'), true));
 });
+
+test('blocks a public-looking hostname when DNS resolves it to loopback', async () => {
+  await assert.rejects(
+    () => assertResolvedAddressIsPublic(
+      new URL('http://public-looking.example/specimen'),
+      false,
+      async () => [{ address: '127.0.0.1', family: 4 }],
+    ),
+    /Blocked private or metadata address: 127\.0\.0\.1/,
+  );
+});

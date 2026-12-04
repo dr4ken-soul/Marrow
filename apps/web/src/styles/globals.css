@@ -170,3 +170,19 @@ button:disabled,
   height: 0;
   display: none;
 }
+
+/* ---- Touch targets ------------------------------------------------------- */
+/* On coarse pointers every interactive control keeps a 44x44px hit area.
+   Dense desktop layouts keep their tighter spacing. */
+@media (pointer: coarse) {
+  button,
+  a[href],
+  select,
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

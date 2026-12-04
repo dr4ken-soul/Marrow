@@ -1,3 +1,26 @@
+export interface JsonSchemaProperty {
+  type: 'string' | 'number' | 'integer' | 'boolean';
+  pattern?: string;
+  minLength?: number;
+  maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  enum?: unknown[];
+}
+
+export interface AriaFormField {
+  name: string;
+  required: boolean;
+  schema: JsonSchemaProperty;
+}
+
+export interface CompiledArgumentLocator {
+  locator: string;
+  dataLocator?: string;
+  inputType?: string;
+}
+
 export interface AriaAnchor {
   id: string;
   role: string;
@@ -10,6 +33,8 @@ export interface AriaAnchor {
   transitionIntent?: string;
   nextState?: string;
   probeable?: boolean;
+  formField?: AriaFormField;
+  inputType?: string;
   boundingBox?: { x: number; y: number; width: number; height: number };
 }
 
@@ -48,6 +73,7 @@ export interface CompiledTool {
   anchorId: string;
   locator: string;
   dataLocator?: string;
+  argumentLocators?: Record<string, CompiledArgumentLocator>;
 }
 
 export interface PbtCounterexample {

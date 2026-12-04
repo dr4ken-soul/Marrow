@@ -4,7 +4,7 @@ import { isIP } from 'node:net';
 import type { Locator, Page } from 'playwright';
 import { classifyDestructive } from './guardrail.ts';
 import { escapeLocatorName, selectDisambiguationToken } from './roleLocator.ts';
-import type { AriaAnchor } from '../types/index.ts';
+import type { AriaAnchor, AriaFormField, JsonSchemaProperty } from '../types/index.ts';
 
 const PRIVATE_IPV4 = /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
@@ -34,21 +34,65 @@ function isPrivateAddress(address: string): boolean {
   return true;
 }
 
-export async function assertResolvedAddressIsPublic(url: URL, allowPrivate = false): Promise<void> {
+export type AddressResolver = (hostname: string) => Promise<Array<{ address: string; family: number }>>;
+
+export async function assertResolvedAddressIsPublic(
+  url: URL,
+  allowPrivate = false,
+  resolveAddresses: AddressResolver = (hostname) => lookup(hostname, { all: true }),
+): Promise<void> {
   if (allowPrivate) return;
   if (isIP(url.hostname)) {
     if (isPrivateAddress(url.hostname)) throw new Error(`Blocked private or metadata address: ${url.hostname}`);
     return;
   }
-  if (url.hostname === 'localhost') throw new Error('Blocked localhost address');
+  if (url.hostname === 'localhost' || url.hostname.endsWith('.localhost')) {
+    throw new Error('Blocked localhost address');
+  }
   try {
-    const addresses = await lookup(url.hostname, { all: true });
+    const addresses = await resolveAddresses(url.hostname);
     const blocked = addresses.find((entry) => isPrivateAddress(entry.address));
     if (blocked) throw new Error(`Blocked private or metadata address: ${blocked.address}`);
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('Blocked')) throw error;
     throw new Error(`Could not resolve target host: ${url.hostname}`);
   }
+}
+
+/**
+ * Revalidates every document navigation, including redirect hops, before the
+ * browser is allowed to send the request. The configured specimen origin is
+ * the only private-origin exception; allowing the initial URL must not allow
+ * an arbitrary redirect destination.
+ */
+export async function installNavigationGuard(page: Page): Promise<void> {
+  // Playwright's route handler is only called for the first request in a
+  // redirect chain. Raw CDP Fetch events include every redirect destination,
+  // which lets us validate before the browser transmits that request.
+  const session = await page.context().newCDPSession(page);
+  await session.send('Fetch.enable', {
+    patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Request' }],
+  });
+  session.on('Fetch.requestPaused', (event) => {
+    void (async () => {
+      try {
+        const target = validateTargetUrl(event.request.url);
+        const specimenOrigin = new URL(process.env.MARROW_SPECIMEN_ORIGIN ?? 'http://localhost:3000').origin;
+        await assertResolvedAddressIsPublic(target, target.origin === specimenOrigin);
+        await session.send('Fetch.continueRequest', { requestId: event.requestId });
+      } catch {
+        // The caller validates the landed URL and raises the detailed SSRF
+        // error. Fulfilling here prevents the blocked request from reaching
+        // the destination at all, unlike a final-URL-only check.
+        await session.send('Fetch.fulfillRequest', {
+          requestId: event.requestId,
+          responseCode: 451,
+          responseHeaders: [{ name: 'Content-Type', value: 'text/plain; charset=utf-8' }],
+          body: Buffer.from('Blocked by Marrow navigation policy').toString('base64'),
+        });
+      }
+    })().catch(() => undefined);
+  });
 }
 
 export function validateTargetUrl(input: string): URL {
@@ -175,11 +219,21 @@ const SCOPE_ROLES = new Set([
 
 interface ElementMeta {
   role: string;
+  tagName: string;
   inputType: string;
   domName: string;
+  fieldName: string;
   id: string;
   disabled: boolean;
+  required: boolean;
   placeholder: string;
+  pattern: string;
+  minLength: number | null;
+  maxLength: number | null;
+  min: string;
+  max: string;
+  step: string;
+  options: string[];
   transitionIntent?: string;
   ariaDangerous: boolean;
   nextState?: string;
@@ -192,13 +246,27 @@ async function readElementMeta(element: Locator): Promise<ElementMeta | null> {
     .evaluate((node) => {
       const item = node as HTMLElement;
       const input = item as HTMLInputElement;
+      const modal = document.querySelector('dialog:modal');
+      const inert = Boolean(item.closest('[inert]')) || Boolean(modal && !modal.contains(item));
       return {
         role: item.getAttribute('role') ?? item.tagName.toLowerCase(),
+        tagName: item.tagName.toLowerCase(),
         inputType: input.type ?? '',
         domName: item.getAttribute('aria-label') ?? (item.textContent ?? '').replace(/\s+/g, ' ').trim() ?? '',
+        fieldName: item.getAttribute('name') ?? '',
         id: item.getAttribute('data-anchor-id') ?? item.id ?? '',
-        disabled: item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true',
+        disabled: inert || item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true',
+        required: item.hasAttribute('required') || item.getAttribute('aria-required') === 'true',
         placeholder: item.getAttribute('placeholder') ?? '',
+        pattern: item.getAttribute('pattern') ?? '',
+        minLength: item.hasAttribute('minlength') ? Number(item.getAttribute('minlength')) : null,
+        maxLength: item.hasAttribute('maxlength') ? Number(item.getAttribute('maxlength')) : null,
+        min: item.getAttribute('min') ?? '',
+        max: item.getAttribute('max') ?? '',
+        step: item.getAttribute('step') ?? '',
+        options: item.tagName.toLowerCase() === 'select'
+          ? Array.from((item as unknown as HTMLSelectElement).options).map((option) => option.value)
+          : [],
         transitionIntent: item.getAttribute('data-transition') ?? undefined,
         ariaDangerous: item.getAttribute('aria-dangerous') === 'true',
         nextState: item.getAttribute('data-next-state') ?? undefined,
@@ -273,7 +341,9 @@ async function resolveLocator(
   name: string,
   dataLocator?: string,
 ): Promise<string> {
-  const exact = `role=${role}[name="${escapeLocatorName(name)}"]`;
+  const exact = name
+    ? `role=${role}[name="${escapeLocatorName(name)}"]`
+    : `role=${role}`;
 
   const exactCount = await page.locator(exact).count().catch(() => 0);
   if (exactCount === 1) return exact;
@@ -337,6 +407,43 @@ async function indexWithinRoleMatches(page: Page, element: Locator, locator: str
   }
 }
 
+function camelCaseArgument(value: string): string {
+  return value
+    .trim()
+    .replace(/^input[-_]/, '')
+    .replace(/[-_\s]+([a-zA-Z0-9])/g, (_match, character: string) => character.toUpperCase())
+    .replace(/[^a-zA-Z0-9_$]/g, '');
+}
+
+/** Derives an MCP argument schema from a real HTML form control. */
+export function deriveFormField(meta: ElementMeta, accessibleNameValue: string): AriaFormField | undefined {
+  if (!['input', 'textarea', 'select'].includes(meta.tagName)) return undefined;
+  if (['hidden', 'button', 'submit', 'reset', 'image'].includes(meta.inputType)) return undefined;
+  const name = camelCaseArgument(meta.fieldName || meta.id || accessibleNameValue);
+  if (!name) return undefined;
+
+  let schema: JsonSchemaProperty;
+  if (meta.inputType === 'checkbox' || meta.inputType === 'radio') {
+    schema = { type: 'boolean' };
+  } else if (meta.tagName === 'input' && ['number', 'range'].includes(meta.inputType)) {
+    schema = { type: meta.step === '1' ? 'integer' : 'number' };
+    const minimum = Number(meta.min);
+    const maximum = Number(meta.max);
+    if (meta.min && Number.isFinite(minimum)) schema.minimum = minimum;
+    if (meta.max && Number.isFinite(maximum)) schema.maximum = maximum;
+  } else {
+    schema = { type: 'string' };
+    if (meta.pattern) schema.pattern = meta.pattern;
+    if (meta.minLength !== null && Number.isFinite(meta.minLength)) schema.minLength = meta.minLength;
+    if (meta.maxLength !== null && Number.isFinite(meta.maxLength)) schema.maxLength = meta.maxLength;
+    if (meta.tagName === 'select') {
+      const options = meta.options.filter((value) => value || !meta.required);
+      if (options.length > 0) schema.enum = options;
+    }
+  }
+  return { name, required: meta.required, schema };
+}
+
 /**
  * Extracts the interactive anchors of the page from the accessibility tree.
  *
@@ -356,6 +463,7 @@ export async function extractAriaAnchors(page: Page): Promise<AriaAnchor[]> {
     element: Locator;
     role: string;
     name: string;
+    locatorName: string;
     meta: ElementMeta;
     domIndex: number;
   };
@@ -364,22 +472,23 @@ export async function extractAriaAnchors(page: Page): Promise<AriaAnchor[]> {
 
   for (let index = 0; index < count && pending.length < 120; index += 1) {
     const element = elements.nth(index);
+    if (!(await element.isVisible().catch(() => false))) continue;
     const meta = await readElementMeta(element);
-    if (!meta) continue;
+    if (!meta || meta.inputType === 'hidden') continue;
 
     const identity = await accessibleIdentity(element);
     const role = identity?.role ?? inferRole(meta.role, null, meta.inputType);
     const name = identity?.name || meta.domName || meta.placeholder || meta.id;
     if (!name) continue;
 
-    pending.push({ element, role, name, meta, domIndex: index });
+    pending.push({ element, role, name, locatorName: identity ? identity.name : name, meta, domIndex: index });
   }
 
   // Resolve every locator independently: the resolver verifies the count of
   // the candidate against the live DOM, so ambiguity is handled per element.
   for (const item of pending) {
     const dataLocator = item.meta.id ? `[data-anchor-id="${item.meta.id}"]` : undefined;
-    const locator = await resolveLocator(page, item.element, item.role, item.name, dataLocator);
+    const locator = await resolveLocator(page, item.element, item.role, item.locatorName, dataLocator);
 
     const verdict = classifyDestructive(item.name, [
       item.meta.id,
@@ -399,6 +508,8 @@ export async function extractAriaAnchors(page: Page): Promise<AriaAnchor[]> {
       transitionIntent: item.meta.transitionIntent,
       nextState: item.meta.nextState,
       probeable: item.meta.probeable,
+      formField: deriveFormField(item.meta, item.name),
+      inputType: item.meta.inputType || undefined,
       boundingBox: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : undefined,
     });
   }

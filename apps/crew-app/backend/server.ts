@@ -1,4 +1,4 @@
-import { appendCrewEvent, checkDrift, getStats, getRun, listRuns } from '@marrow/core';
+import { appendCrewEvent, checkDriftForRuns, getStats, getRun, listRuns } from '@marrow/core';
 
 export interface DriftReport {
   checkedAt: string;
@@ -16,21 +16,26 @@ export async function driftCheck(): Promise<DriftReport> {
   let alerts = 0;
   const details: DriftReport['details'] = [];
 
+  const compiled = [];
   for (const summary of runs) {
     const run = await getRun(summary.id);
-    if (!run) continue;
-    const report = await checkDrift(run);
+    if (run) compiled.push(run);
+  }
+
+  const reports = await checkDriftForRuns(compiled);
+  for (const report of reports) {
     if (report.drifted) {
       driftedRuns += 1;
       alerts += 1;
+      const missing = report.missingAnchors.map((anchor) => `${anchor.role} "${anchor.name}"`).join(', ');
       await appendCrewEvent({
-        runId: run.id,
-        kind: 'guardrail_alert',
-        message: `UI drift detected: ${report.summary}`,
+        runId: report.runId,
+        kind: 'notification',
+        message: `UI drift detected: ${report.summary}. Missing selectors: ${missing}`,
       });
     }
     details.push({
-      runId: run.id,
+      runId: report.runId,
       drifted: report.drifted,
       summary: report.summary,
       missing: report.missingAnchors.map((anchor) => anchor.name),

@@ -103,8 +103,12 @@ export async function POST(request: NextRequest) {
       try {
         const run = await compileTarget(targetUrl, {
           maxDepth: body.maxDepth ?? 3,
+          retries: 2,
           onStage: (stage) => {
             void updateJob(job.id, { stage }).catch(() => undefined);
+          },
+          onAttempt: (attempt) => {
+            void updateJob(job.id, { attempts: attempt }).catch(() => undefined);
           },
           isCancelled: async () => (await getJob(job.id))?.cancelled === true,
         });

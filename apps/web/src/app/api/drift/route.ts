@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { checkDrift, getRun, listRuns } from '@marrow/core';
+import { checkDriftForRuns, getRun, listRuns } from '@marrow/core';
 import { corsPreflight, withCors } from '@/lib/cors';
 
 export const dynamic = 'force-dynamic';
@@ -18,11 +18,16 @@ export async function OPTIONS() {
  */
 export async function GET() {
   const summaries = await listRuns(10);
-  const reports = [];
+  const runs = [];
   for (const summary of summaries) {
     const run = await getRun(summary.id);
+    if (run) runs.push(run);
+  }
+  const driftReports = await checkDriftForRuns(runs);
+  const reports = [];
+  for (const report of driftReports) {
+    const run = runs.find((item) => item.id === report.runId);
     if (!run) continue;
-    const report = await checkDrift(run);
     reports.push({
       runId: run.id,
       targetUrl: run.targetUrl,

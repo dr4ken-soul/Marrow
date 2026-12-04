@@ -40,6 +40,7 @@ await check('landing hero synchronizes state pills, ARIA anchor and MCP call', a
 await check('dissector auto-advances and pauses on request', async () => {
   await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('[data-testid="dissector-toolbar"]', { timeout: 20000 });
+  await page.waitForSelector('[data-testid="tour-cursor"]', { timeout: 20000 });
   const initial = await page.locator('[data-testid="dissector-toolbar"]').innerText();
   const cursor = page.locator('[data-testid="tour-cursor"]');
   assert.equal(await cursor.count(), 1, 'expected synthetic tour cursor');
@@ -110,6 +111,20 @@ await check('workbench performs live compile and PBT', async () => {
   assert.ok(run.states.length >= 5, `expected 5+ states, got ${run.states.length}`);
   assert.ok(run.tools.some((tool: { name: string }) => tool.name === 'void_manifest'), 'missing void_manifest tool');
   assert.equal(run.pbtReport.passed, true);
+  assert.equal(new Set(run.tools.map((tool: { name: string }) => tool.name)).size, run.tools.length, 'MCP tool names must be unique');
+  assert.equal(run.transitions.some((transition: { fromStateId: string; toStateId: string }) => transition.fromStateId === transition.toStateId), false, 'no-op self transitions must not be compiled');
+  assert.ok(run.states.some((state: { id: string }) => state.id === 'ManifestWizardStep2'), 'required-field probing must reach Wizard Step 2');
+  assert.ok(run.tools.some((tool: { name: string }) => tool.name === 'submit_manifest'), 'missing submit_manifest tool');
+  const continueTool = run.tools.find((tool: { name: string }) => tool.name === 'continue');
+  assert.ok(continueTool, 'missing wizard_continue tool');
+  assert.equal(continueTool.inputSchema.properties.containerId.pattern, '[A-Z]{4}[0-9]{7}');
+  assert.equal(continueTool.inputSchema.properties.vessel.type, 'string');
+  assert.equal(continueTool.inputSchema.properties.weightTons.type, 'number');
+  assert.ok(continueTool.inputSchema.properties.weightTons.minimum > 0);
+  assert.ok(continueTool.inputSchema.required.includes('containerId'));
+  assert.ok(continueTool.inputSchema.required.includes('vessel'));
+  assert.ok(continueTool.inputSchema.required.includes('weightTons'));
+  assert.equal(continueTool.argumentLocators.weightTons.dataLocator, '[data-anchor-id="input-weight"]');
 });
 
 await check('guardrail blocks void_manifest with 409 and approves with token', async () => {
@@ -120,6 +135,7 @@ await check('guardrail blocks void_manifest with 409 and approves with token', a
   }
   const berth = await context.newPage();
   await berth.goto(`${BASE}/specimen`, { waitUntil: 'domcontentloaded' });
+  await berth.waitForLoadState('networkidle', { timeout: 15000 });
   await berth.click('[data-anchor-id="inspect-MRDW4821930"]');
   await berth.waitForFunction(() => document.querySelector('[data-berth-state]')?.getAttribute('data-berth-state') === 'ClearanceInspect');
   const cookies = await context.cookies(`${BASE}/specimen`);
@@ -141,6 +157,9 @@ await check('guardrail blocks void_manifest with 409 and approves with token', a
   assert.equal(approved.status, 200);
   const payload = await approved.json();
   assert.equal(payload.jsonRpcResponse.jsonrpc, '2.0');
+  assert.equal(payload.activeStateId, 'VoidManifestConfirm', 'guarded click must reach the real confirmation state');
+  const resultText = payload.jsonRpcResponse.result?.content?.[0]?.text ?? '{}';
+  assert.equal(JSON.parse(resultText).observedState, 'VoidManifestConfirm');
   await berth.close();
 });
 
@@ -156,6 +175,7 @@ await check('export zip contains the generated bundle', async () => {
 
 await check('workbench click targets show pointer cursor and inspector scrollbars are visually hidden', async () => {
   await page.goto(`${BASE}/workbench?runId=${runId}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle', { timeout: 15000 });
   const runnerTab = page.getByRole('tab', { name: 'Live Runner' });
   const cursor = await runnerTab.evaluate((element) => getComputedStyle(element).cursor);
   assert.equal(cursor, 'pointer', 'Live Runner tab should signal clickability');
@@ -199,7 +219,10 @@ await check('scroll reveal animates sections and stat counters settle on real va
   const before = Number(await proof.evaluate((element) => getComputedStyle(element).opacity));
   assert.ok(before < 1, `expected hidden reveal before scroll, got ${before}`);
   await proof.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => {
+    const element = document.querySelector('[data-testid="reveal-proof"]');
+    return element ? Number(getComputedStyle(element).opacity) > 0.95 : false;
+  }, undefined, { timeout: 5000 });
   const after = Number(await proof.evaluate((element) => getComputedStyle(element).opacity));
   assert.ok(after > 0.95, `expected revealed section after scroll, got ${after}`);
   const stat = page.locator('[data-testid="stat-counter"]').first();

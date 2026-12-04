@@ -19,6 +19,10 @@ const FIXTURE = `<!doctype html>
     </tbody>
   </table>
   <input type="search" placeholder="Search container manifests" data-anchor-id="search" aria-label="Search container manifests" />
+  <label>Container ID <input name="containerId" required pattern="[A-Z]{4}[0-9]{7}" data-anchor-id="input-container-id" /></label>
+  <label>Weight <input name="weightTons" type="number" required min="0.1" max="100" step="0.1" data-anchor-id="input-weight" /></label>
+  <select name="status" required data-anchor-id="input-status"><option>Hold</option><option>Cleared</option></select>
+  <input name="confirmed" type="checkbox" data-anchor-id="input-confirmed" aria-label="Confirmed" />
   <button type="button" id="amp" data-anchor-id="amp">Ampersand &amp; Co</button>
   <button type="button" id="void" data-anchor-id="void">Void Manifest</button>
 </body>
@@ -107,6 +111,34 @@ test('disambiguates repeated accessible names with an ancestor scope', async () 
       assert.match(anchor.locator, /^role=row\[name\*=/, `expected a row scope, got ${anchor.locator}`);
       assert.equal(await page.locator(anchor.locator).count(), 1);
     }
+  });
+});
+
+test('derives form argument names, schemas and constraints from real controls', async () => {
+  await withFixturePage(async (page) => {
+    const anchors = await extractAriaAnchors(page);
+    const container = anchors.find((anchor) => anchor.id === 'input-container-id');
+    assert.deepEqual(container?.formField, {
+      name: 'containerId',
+      required: true,
+      schema: { type: 'string', pattern: '[A-Z]{4}[0-9]{7}' },
+    });
+    const weight = anchors.find((anchor) => anchor.id === 'input-weight');
+    assert.deepEqual(weight?.formField, {
+      name: 'weightTons',
+      required: true,
+      schema: { type: 'number', minimum: 0.1, maximum: 100 },
+    });
+    const status = anchors.find((anchor) => anchor.id === 'input-status');
+    assert.deepEqual(status?.formField, {
+      name: 'status',
+      required: true,
+      schema: { type: 'string', enum: ['Hold', 'Cleared'] },
+    });
+    const confirmed = anchors.find((anchor) => anchor.id === 'input-confirmed');
+    assert.deepEqual(confirmed?.formField, {
+      name: 'confirmed', required: false, schema: { type: 'boolean' },
+    });
   });
 });
 

@@ -308,14 +308,20 @@ export function Workbench() {
         </aside>
 
         <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-12 lg:col-span-11">
-          <div className="flex gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 lg:hidden">
+          <div className="flex gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 md:hidden">
             {(['aria', 'graph', 'mcp'] as const).map((pane) => (
               <button key={pane} type="button" onClick={() => setMobilePane(pane)} aria-pressed={mobilePane === pane} className={`interactive flex-1 rounded border px-2 py-2 font-mono text-[10px] uppercase ${mobilePane === pane ? 'border-[var(--accent-crimson)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>
                 {pane}
               </button>
             ))}
           </div>
-          <div className={`${mobilePane === 'aria' ? 'flex' : 'hidden'} lg:flex min-h-0 flex-col border-b border-[var(--border-subtle)] lg:border-b-0 lg:border-r bg-[var(--bg-canvas)] overflow-hidden lg:col-span-3 md:hidden`}>
+          {/* Tablet: the left icon rail collapses into a compact horizontal tab bar. */}
+          <div className="hidden items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 md:flex lg:hidden">
+            <button aria-label="Runs" onClick={() => setTab('pbt')} className="interactive flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"><span aria-hidden="true" className="material-icons-outlined text-[18px]">account_tree</span></button>
+            <button aria-label="Berth" onClick={() => setTarget('berth')} className="interactive flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"><span aria-hidden="true" className="material-icons-outlined text-[18px]">lan</span></button>
+            <button aria-label="Export" onClick={() => run && router.push(`/exports/${run.id}`)} className="interactive flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border border-transparent text-[18px] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"><span aria-hidden="true" className="material-icons-outlined text-[18px]">download</span></button>
+          </div>
+          <div className={`${mobilePane === 'aria' ? 'flex' : 'hidden'} min-h-0 flex-col border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] overflow-hidden md:hidden lg:flex lg:border-b-0 lg:border-r lg:col-span-3`}>
             <div className="border-b border-[var(--border-subtle)] p-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">PANE 1 · TARGET BROWSER AND ARIA</div>
             {selected?.screenshotDataUrl ? (
               <div className="relative m-2 border border-[var(--border-subtle)]">
@@ -356,7 +362,7 @@ export function Workbench() {
             </div>
           </div>
 
-          <div className={`${mobilePane === 'graph' ? 'flex' : 'hidden'} lg:flex relative min-h-[380px] flex-1 flex-col bg-[var(--bg-canvas)] drafting-grid lg:col-span-5 md:col-span-7`}>
+          <div className={`${mobilePane === 'graph' ? 'flex' : 'hidden'} relative min-h-[380px] flex-1 flex-col bg-[var(--bg-canvas)] drafting-grid md:col-span-7 md:flex lg:col-span-5`}>
             <ReactFlowProvider>
               <GraphToolbar ids={run?.states.map((state) => state.id) ?? []} selectedStateId={selectedStateId} onSelect={selectState} />
               <div
@@ -378,13 +384,7 @@ export function Workbench() {
             </ReactFlowProvider>
           </div>
 
-          <div className={`${mobilePane === 'mcp' ? 'flex' : 'hidden'} lg:flex min-h-0 flex-col border-t border-[var(--border-subtle)] lg:border-t-0 lg:border-l bg-[var(--bg-panel)] overflow-hidden lg:col-span-4 md:col-span-5`}>
-            <div className="flex gap-2 border-b border-[var(--border-subtle)] p-2 lg:hidden">
-              {(['aria', 'graph', 'mcp'] as const).map((pane) => (
-                <button key={pane} type="button" onClick={() => setMobilePane(pane)} aria-pressed={mobilePane === pane} className={`cursor-pointer rounded border px-2 py-1 font-mono text-[10px] uppercase transition-colors hover:border-[var(--accent-crimson)] hover:bg-[var(--accent-crimson-dim)] ${mobilePane === pane ? 'border-[var(--accent-crimson)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>
-{pane}</button>
-              ))}
-            </div>
+          <div className={`${mobilePane === 'mcp' ? 'flex' : 'hidden'} min-h-0 flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] overflow-hidden md:col-span-5 md:flex lg:col-span-4 lg:border-t-0 lg:border-l`}>
             <div role="tablist" aria-label="Inspector" onKeyDown={(event) => {
               const tabs: Tab[] = ['tools', 'spec', 'pbt', 'runner'];
               const index = tabs.indexOf(tab);
@@ -392,7 +392,7 @@ export function Workbench() {
               if (event.key === 'ArrowLeft') setTab(tabs[(index - 1 + tabs.length) % tabs.length]!);
             }} className="flex border-b border-[var(--border-subtle)]">
               {([['tools', 'MCP Tools'], ['spec', 'EARS & SCXML'], ['pbt', 'PBT Fuzzer'], ['runner', 'Live Runner']] as Array<[Tab, string]>).map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-9 flex-1 cursor-pointer px-2 py-2 font-mono text-[10px] uppercase transition-colors hover:bg-[var(--accent-crimson-dim)] ${tab === id ? 'text-[var(--accent-crimson)]' : 'text-[var(--text-secondary)]'}`}>{label}</button>
+                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-11 flex-1 cursor-pointer px-2 py-2 font-mono text-[10px] uppercase transition-colors hover:bg-[var(--accent-crimson-dim)] md:min-h-9 ${tab === id ? 'text-[var(--accent-crimson)]' : 'text-[var(--text-secondary)]'}`}>{label}</button>
               ))}
             </div>
             <motion.div key={`${tab}-${selectedStateId}`} initial={{ opacity: 0.7, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: 'easeOut' }} className="inspector-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]" data-testid="inspector-scroll-region">

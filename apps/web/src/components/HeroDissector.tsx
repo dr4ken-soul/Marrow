@@ -24,7 +24,10 @@ const easeOut = [0, 0, 0.2, 1] as const;
 export function HeroDissector({ states, runId }: Props) {
   const reducedMotion = useReducedMotion();
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [autoPlaying, setAutoPlaying] = useState(!reducedMotion);
+  // Start paused until the client media query is known. Initializing from a
+  // null reduced-motion value briefly enabled autoplay for reduced-motion
+  // users and rendered the wrong toggle state during hydration.
+  const [autoPlaying, setAutoPlaying] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [pressedIndex, setPressedIndex] = useState<number | null>(null);
@@ -46,7 +49,7 @@ export function HeroDissector({ states, runId }: Props) {
   }, [states.length, selectedIndex]);
 
   useEffect(() => {
-    if (reducedMotion) setAutoPlaying(false);
+    setAutoPlaying(reducedMotion === false);
   }, [reducedMotion]);
 
   useEffect(() => {

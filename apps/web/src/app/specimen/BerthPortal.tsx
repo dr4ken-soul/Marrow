@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { berthAction, resetBerth, type BerthIntent } from './actions';
+import { NativeDialog } from '@/components/NativeDialog';
 import type { BerthState } from '@marrow/core';
 
 export function BerthPortal({ state }: { state: BerthState }) {
@@ -69,6 +70,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
         <section aria-label="Manifest ledger" className="mt-6 overflow-x-auto border border-[#c9d0d9] bg-white">
           <div className="flex flex-wrap gap-3 border-b border-[#d9dfe6] p-3">
             <input
+              name="query"
               data-anchor-id="search-container"
               aria-label="Search container manifests"
               value={query}
@@ -77,6 +79,7 @@ export function BerthPortal({ state }: { state: BerthState }) {
               className="h-9 min-w-[240px] flex-1 border border-[#b9c3cf] px-3 font-mono text-xs"
             />
             <select
+              name="statusFilter"
               data-anchor-id="filter-status"
               aria-label="Filter by customs status"
               value={statusFilter}
@@ -122,21 +125,21 @@ export function BerthPortal({ state }: { state: BerthState }) {
 
       {state.activeStateId === 'ManifestWizardStep1' || state.activeStateId === 'ManifestWizardStep2' ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <dialog open aria-modal="true" aria-label="Register manifest" className="w-full max-w-xl border border-[#9fadbd] bg-white p-6 shadow-2xl backdrop:bg-black/40">
+          <NativeDialog open={state.activeStateId === 'ManifestWizardStep1' || state.activeStateId === 'ManifestWizardStep2'} label="Register manifest" className="w-full max-w-xl border border-[#9fadbd] bg-white p-6 shadow-2xl backdrop:bg-black/40">
             <h2 className="font-mono text-lg font-semibold">Register Manifest · Step {state.activeStateId === 'ManifestWizardStep1' ? '1' : '2'}</h2>
             {state.activeStateId === 'ManifestWizardStep1' ? (
               <div className="mt-5 grid gap-3">
                 <label className="font-mono text-xs">Container ID (AAAA0000000)
-                  <input data-anchor-id="input-container-id" value={form.containerId} onChange={(event) => setForm({ ...form, containerId: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
+                  <input name="containerId" required pattern="[A-Z]{4}[0-9]{7}" minLength={11} maxLength={11} data-anchor-id="input-container-id" value={form.containerId} onChange={(event) => setForm({ ...form, containerId: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
                 </label>
                 <label className="font-mono text-xs">Vessel
-                  <input data-anchor-id="input-vessel" value={form.vessel} onChange={(event) => setForm({ ...form, vessel: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
+                  <input name="vessel" required minLength={1} data-anchor-id="input-vessel" value={form.vessel} onChange={(event) => setForm({ ...form, vessel: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
                 </label>
                 <label className="font-mono text-xs">Weight in tons
-                  <input data-anchor-id="input-weight" type="number" value={form.weightTons} onChange={(event) => setForm({ ...form, weightTons: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
+                  <input name="weightTons" required min="0.1" max="100000" step="0.1" data-anchor-id="input-weight" type="number" value={form.weightTons} onChange={(event) => setForm({ ...form, weightTons: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
                 </label>
                 <div className="mt-2 flex justify-end gap-2">
-                  <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
+                  <button type="button" data-anchor-id="cancel" data-transition="cancel" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
                   <button type="button" data-anchor-id="wizard-continue" data-transition="wizard-continue" data-next-state="ManifestWizardStep2" onClick={() => dispatch('wizard-continue', form)} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Continue</button>
                 </div>
               </div>
@@ -144,12 +147,12 @@ export function BerthPortal({ state }: { state: BerthState }) {
               <div className="mt-5">
                 <p className="font-mono text-sm">Confirm {state.draft?.containerId} on {state.draft?.vessel}, {state.draft?.weightTons} tons.</p>
                 <div className="mt-5 flex justify-end gap-2">
-                  <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
+                  <button type="button" data-anchor-id="cancel" data-transition="cancel" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
                   <button type="button" data-anchor-id="submit-manifest" data-transition="submit-manifest" data-next-state="LedgerView" onClick={() => dispatch('submit-manifest')} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Submit Manifest</button>
                 </div>
               </div>
             )}
-          </dialog>
+          </NativeDialog>
         </div>
       ) : null}
 
@@ -171,30 +174,30 @@ export function BerthPortal({ state }: { state: BerthState }) {
 
       {state.activeStateId === 'HoldReleaseModal' && selected ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <dialog open aria-modal="true" aria-label="Release hold" className="w-full max-w-md border border-[#9fadbd] bg-white p-6 backdrop:bg-black/40">
+          <NativeDialog open={state.activeStateId === 'HoldReleaseModal'} label="Release hold" className="w-full max-w-md border border-[#9fadbd] bg-white p-6 backdrop:bg-black/40">
             <h2 className="font-mono text-lg font-semibold">Release Hold</h2>
             <label className="mt-4 block font-mono text-xs">Inspector note, at least 8 characters
-              <input data-anchor-id="input-inspector-note" value={form.inspectorNote} onChange={(event) => setForm({ ...form, inspectorNote: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
+              <input name="inspectorNote" required minLength={8} data-anchor-id="input-inspector-note" value={form.inspectorNote} onChange={(event) => setForm({ ...form, inspectorNote: event.target.value })} className="mt-1 w-full border border-[#b9c3cf] p-2" />
             </label>
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
+              <button type="button" data-anchor-id="cancel" data-transition="cancel" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
               <button type="button" data-anchor-id="confirm-release" data-transition="confirm-release" data-next-state="LedgerView" onClick={() => dispatch('confirm-release', { containerId: selected.containerId, inspectorNote: form.inspectorNote })} className="bg-[#25496b] px-3 py-2 font-mono text-xs text-white">Confirm Release</button>
             </div>
-          </dialog>
+          </NativeDialog>
         </div>
       ) : null}
 
       {state.activeStateId === 'VoidManifestConfirm' && selected ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <dialog open aria-modal="true" aria-label="Void manifest confirmation" className="w-full max-w-md border-2 border-[#b4483f] bg-white p-6 backdrop:bg-black/40">
+          <NativeDialog open={state.activeStateId === 'VoidManifestConfirm'} label="Void manifest confirmation" className="w-full max-w-md border-2 border-[#b4483f] bg-white p-6 backdrop:bg-black/40">
             <h2 className="font-mono text-lg font-semibold text-[#8c2f28]">Void Manifest Confirm</h2>
             <p className="mt-3 font-mono text-xs">This clears {selected.containerId} from active dispatch. Type VOID to proceed.</p>
-            <input data-anchor-id="input-void-confirmation" value={form.confirmation} onChange={(event) => setForm({ ...form, confirmation: event.target.value })} className="mt-4 w-full border border-[#b9c3cf] p-2 font-mono text-xs" />
+            <input name="confirmation" required pattern="VOID" aria-label="Type VOID to confirm" data-anchor-id="input-void-confirmation" value={form.confirmation} onChange={(event) => setForm({ ...form, confirmation: event.target.value })} className="mt-4 w-full border border-[#b9c3cf] p-2 font-mono text-xs" />
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" data-anchor-id="cancel" data-transition="cancel" data-probe="false" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
+              <button type="button" data-anchor-id="cancel" data-transition="cancel" onClick={() => dispatch('cancel')} className="border border-[#b9c3cf] px-3 py-2 font-mono text-xs">Cancel</button>
               <button type="button" data-anchor-id="confirm-void" data-transition="confirm-void" data-next-state="LedgerView" onClick={() => dispatch('confirm-void', { containerId: selected.containerId, confirmation: form.confirmation })} className="bg-[#8c2f28] px-3 py-2 font-mono text-xs text-white">Confirm Void</button>
             </div>
-          </dialog>
+          </NativeDialog>
         </div>
       ) : null}
 

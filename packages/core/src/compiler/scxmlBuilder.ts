@@ -1,6 +1,8 @@
 import type {
   CompiledTool,
+  CompiledArgumentLocator,
   CrawlResult,
+  JsonSchemaProperty,
   ObservedState,
   ScxmlState,
   ScxmlTransition,
@@ -62,16 +64,53 @@ export function buildGraph(crawl: CrawlResult): CompiledGraph {
   const initialId = states[0]!.id;
   const transitions: ScxmlTransition[] = [];
   const tools: CompiledTool[] = [];
+  const baseNameCounts = new Map<string, number>();
+  for (const edge of crawl.edges) {
+    const base = toolName(edge.event);
+    baseNameCounts.set(base, (baseNameCounts.get(base) ?? 0) + 1);
+  }
+  const usedToolNames = new Set<string>();
 
   for (const edge of crawl.edges) {
     const from = slugify(edge.fromStateId);
     const to = slugify(edge.toStateId);
     if (!idSet.has(from) || !idSet.has(to)) continue;
 
-    const anchor = states.find((state) => state.id === from)?.ariaAnchors.find((item) => item.id === edge.anchorId);
-    const name = toolName(edge.event);
+    const sourceState = states.find((state) => state.id === from);
+    const anchor = sourceState?.ariaAnchors.find((item) => item.id === edge.anchorId);
+    const baseName = toolName(edge.event);
+    const anchorName = toolName(edge.anchorId);
+    let name = (baseNameCounts.get(baseName) ?? 0) > 1 && anchorName !== baseName
+      ? (anchorName.startsWith(`${baseName}_`) ? anchorName : `${baseName}_${anchorName}`)
+      : baseName;
+    if (usedToolNames.has(name)) name = `${baseName}_${toolName(from)}`;
+    let suffix = 2;
+    const candidate = name;
+    while (usedToolNames.has(name)) {
+      name = `${candidate}_${suffix}`;
+      suffix += 1;
+    }
+    usedToolNames.add(name);
     const requiresApproval = edge.requiresApproval;
     const transitionId = `${from}__${name}`;
+    const formAnchors = (sourceState?.ariaAnchors ?? []).filter((item) => item.formField && !item.disabled);
+    const properties: Record<string, JsonSchemaProperty> = {};
+    const required: string[] = [];
+    const argumentLocators: Record<string, CompiledArgumentLocator> = {};
+    for (const formAnchor of formAnchors) {
+      const field = formAnchor.formField!;
+      properties[field.name] = { ...field.schema };
+      if (field.required) required.push(field.name);
+      argumentLocators[field.name] = {
+        locator: formAnchor.locator,
+        dataLocator: formAnchor.dataLocator,
+        inputType: formAnchor.inputType,
+      };
+    }
+    if (requiresApproval) {
+      properties.approvalToken = { type: 'string', enum: ['VOID'] };
+      required.push('approvalToken');
+    }
     transitions.push({
       id: transitionId,
       fromStateId: from,
@@ -87,8 +126,9 @@ export function buildGraph(crawl: CrawlResult): CompiledGraph {
       description: `${name.replace(/_/g, ' ')} from ${from} to ${to}${requiresApproval ? '. Requires explicit approval' : '.'}`,
       inputSchema: {
         type: 'object',
-        properties: requiresApproval ? { approvalToken: { type: 'string' } } : {},
-        required: requiresApproval ? ['approvalToken'] : [],
+        properties,
+        required,
+        additionalProperties: false,
       },
       fromStateId: from,
       toStateId: to,
@@ -96,6 +136,7 @@ export function buildGraph(crawl: CrawlResult): CompiledGraph {
       anchorId: edge.anchorId,
       locator: anchor?.locator ?? `[data-anchor-id="${edge.anchorId}"]`,
       dataLocator: anchor?.dataLocator,
+      argumentLocators,
     });
   }
 
