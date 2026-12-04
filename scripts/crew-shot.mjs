@@ -12,7 +12,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
 await page.goto(signIn, { waitUntil: 'domcontentloaded', timeout: 30000 });
 await page.waitForTimeout(2500);
 await page.goto('http://localhost:5476/apps/marrow-watcher', { waitUntil: 'domcontentloaded', timeout: 30000 });
-await page.waitForTimeout(8000);
+await page.waitForTimeout(28000);
 
 const body = await page.locator('body').innerText().catch(() => '');
 const start = body.indexOf('Marrow Watcher');

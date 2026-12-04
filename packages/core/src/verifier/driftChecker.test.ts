@@ -145,6 +145,21 @@ test('drift check waits for a late-hydrating page before comparing anchors', asy
   }, late);
 });
 
+test('drift check does not report drift while the target is still initializing', async () => {
+  const initializing = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Drift Fixture</title></head>
+<body><p>INITIALIZING TARGET SESSION</p><button type="button">Open Dev Tools</button><script>
+  setTimeout(() => {
+    document.body.innerHTML = '<h1>Drift Fixture</h1><button type="button" data-anchor-id="register-manifest">Register Manifest</button>';
+  }, 1500);
+</script></body></html>`;
+  await withFixture(async (origin) => {
+    const report = await checkDrift(compiledRun(`${origin}/fixture`, ['Register Manifest']));
+    assert.equal(report.drifted, false, 'an initializing page is not drift');
+    assert.equal(report.checkedAnchors, 1);
+  }, initializing);
+});
+
 test('drift check refuses a private target that is not the configured specimen origin', async () => {
   const previous = process.env.MARROW_SPECIMEN_ORIGIN;
   process.env.MARROW_SPECIMEN_ORIGIN = 'http://localhost:3000';

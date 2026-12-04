@@ -57,6 +57,8 @@ kirocrew app install https://github.com/dr4ken-soul/Marrow.git --ref main --subd
 
 It registers the **Marrow Watcher** app (`apps/crew-app/app.json`): a 30 minute drift check cron, the `marrow-watcher` agent, the `marrow` skill, and the `dist/index.mjs` UI entry. The dashboard reads real telemetry from the live deployment (`/api/runs`, `/api/drift`, `/api/crew-events`), so the run counts and Guardrail alerts it shows are the same numbers the web workbench displays.
 
+The app ships a Node backend that proxies those routes, so it runs on the host's own namespace and needs no keys. Two operator steps follow the install: trust the app in **Settings -> Security -> Third-party apps** (or the App Store prompt), then **Enable** it. The backend reads the public deployment by default; point it elsewhere with `MARROW_API_URL` or a base URL written to `$KIROCREW_HOME/marrow/api-base`.
+
 ## Kiro artifacts
 
 `.kiro/` holds EARS specs, steering documents, and agent save hooks, and is intentionally tracked in git.
