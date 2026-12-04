@@ -4,29 +4,46 @@
   "version": "1.0.0",
   "description": "Scheduled target UI drift checks and Guardrail alerts for compiled Marrow targets.",
   "author": "dr4ken-soul",
+  "minKiroCrewVersion": "0.13.0",
+  "platform": {
+    "os": ["macos", "linux", "windows"]
+  },
   "agents": ["agents/marrow-watcher.json"],
   "skills": ["skills/marrow"],
   "crons": [
     {
       "name": "marrow-drift-check",
       "every": 1800,
-      "message": "Check compiled Marrow targets for UI drift and guarded transitions."
+      "agent": "marrow-watcher",
+      "message": "Run the Marrow DOM drift check against every compiled target and report any target whose compiled anchors disappeared. Call GET /api/apps/marrow-watcher/api/drift through the app backend, then report each drifted run with its target name and the missing anchor names. Emit a guardrail_alert event for every drift finding and never approve a guarded transition."
     }
   ],
+  "backend": {
+    "entryPoint": "backend/server.mjs",
+    "type": "node",
+    "port": "auto",
+    "healthCheck": "/health",
+    "routes": "/api/apps/marrow-watcher"
+  },
   "ui": {
     "entry": "dist/index.mjs",
     "pages": [
       {
         "route": "/apps/marrow-watcher",
         "label": "Marrow",
-        "icon": "Shield"
+        "icon": "Shield",
+        "iconUrl": "assets/icon.svg"
       }
     ]
   },
   "permissions": {
-    "api": ["/api/crons"],
-    "events": ["notification", "guardrail_alert"],
+    "api": ["/apps/marrow-watcher", "/apps/marrow-watcher/*"],
+    "events": ["notification"],
     "network": true,
+    "storage": true,
     "cron": true
+  },
+  "dependencies": {
+    "commands": ["node"]
   }
 }

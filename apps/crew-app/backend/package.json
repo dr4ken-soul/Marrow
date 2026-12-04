@@ -1,0 +1,8 @@
+{
+  "name": "@marrow/crew-app-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "private-note": "No runtime dependencies: the backend is plain Node with the global fetch API, so the gateway's `npm install --production` has nothing to resolve.",
+  "dependencies": {}
+}

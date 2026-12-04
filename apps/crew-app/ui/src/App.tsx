@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAppApi, useAppEvents, useNavBadge, useNotify } from '@kirocrew/app-sdk';
-import { PageHeader, StatCard, Card, CardTitle, Badge, Btn, EmptyState } from '@kirocrew/app-sdk/ui';
+import { PageHeader, StatCard, Card, CardTitle, Badge, EmptyState, Btn } from '@kirocrew/app-sdk/ui';
 
 interface DriftReport {
   runId: string;
@@ -30,7 +30,13 @@ interface CrewEvent {
   createdAt: string;
 }
 
-const MARROW_API_URL = 'https://marrow-iota.vercel.app';
+/**
+ * Every route below is served by this app's own backend process, which the
+ * Crew gateway proxies under the app's namespace. The page therefore reads
+ * real telemetry from a running Marrow deployment instead of calling a
+ * public origin itself, and the host's permission fence covers the calls.
+ */
+const APP_API = '/apps/marrow-watcher/api';
 
 export default function App() {
   const api = useAppApi();
@@ -43,83 +49,76 @@ export default function App() {
   const [driftCheckedAt, setDriftCheckedAt] = useState('');
   const [liveAlerts, setLiveAlerts] = useState<string[]>([]);
 
-  // Number of guarded transitions that still need a human decision. Derived
-  // from the persisted event log so the badge is correct even when the Crew
-  // App was closed while an alert fired.
+  // Guardrail traps that still need a human decision. Derived from the
+  // persisted event log, so the badge is right even when the app was closed
+  // while an alert fired.
   const pendingApprovals = events.filter((event) => event.kind === 'guardrail_alert').length;
-  useNavBadge(pendingApprovals);
+  const setNavBadge = useNavBadge();
+  setNavBadge(pendingApprovals);
 
-  // The Crew runtime delivers events live through `useAppEvents`. That path is
-  // best effort: the App is installed from a git URL and may not be running
-  // when the alert fires. The handlers below therefore merge into the same
-  // state the persisted log populates, so live and replayed events are
-  // indistinguishable to the dashboard.
-  useAppEvents('guardrail_alert', (event) => {
-    const message =
-      typeof event.payload === 'object' && event.payload !== null && 'message' in event.payload
-        ? String((event.payload as { message?: unknown }).message ?? 'Guardrail approval required')
-        : 'Guardrail approval required';
-    setLiveAlerts((current) => [message, ...current].slice(0, 10));
-    setLastEvent('Guardrail approval required');
-    notify.notify(`Guardrail approval required: ${message}`);
-  });
+  // The Crew runtime delivers host events live. Guardrail findings that
+  // Marrow recorded while this page was closed arrive through the persisted
+  // feed below, so live and replayed alerts are indistinguishable here.
   useAppEvents('notification', () => {
     setLastEvent('Marrow drift check complete');
-    notify.notify('Marrow drift check complete');
+    notify('Marrow drift check complete');
   });
 
   const load = async () => {
     try {
-      const response = await fetch(`${MARROW_API_URL}/api/runs`);
-      if (!response.ok) throw new Error(`Marrow returned ${response.status}`);
-      const data = await response.json() as { runs: RunSummary[] };
+      const data = await api.get<{ runs: RunSummary[] }>(`${APP_API}/runs`);
       setRuns(data.runs ?? []);
       setError('');
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Could not load compiled runs';
       setError(message);
-      notify.notify(`Could not load compiled runs: ${message}`);
+      notify(`Could not load compiled runs: ${message}`);
     }
   };
 
   const loadEvents = async () => {
     try {
-      const response = await fetch(`${MARROW_API_URL}/api/crew-events?limit=25`);
-      if (!response.ok) throw new Error(`Marrow returned ${response.status}`);
-      const data = await response.json() as { events: CrewEvent[] };
+      const data = await api.get<{ events: CrewEvent[] }>(`${APP_API}/crew-events?limit=25`);
       setEvents(data.events ?? []);
       setError('');
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Could not load Crew events';
       setError(message);
-      notify.notify(`Could not load Crew events: ${message}`);
+      notify(`Could not load Crew events: ${message}`);
     }
   };
 
   const runDriftCheck = async () => {
     try {
-      // The Crew runtime exposes the app's own backend over `/api`. The drift
-      // cron runs there, so the app asks the host first and only falls back to
-      // the public Marrow endpoint when the host route is unavailable.
-      let data: { reports: DriftReport[]; checkedAt: string } | undefined;
-      try {
-        data = await api.get<{ reports: DriftReport[]; checkedAt: string }>('/api/crons/marrow-drift-check');
-      } catch {
-        const response = await fetch(`${MARROW_API_URL}/api/drift`);
-        if (!response.ok) throw new Error(`Marrow returned ${response.status}`);
-        data = await response.json() as { reports: DriftReport[]; checkedAt: string };
-      }
+      const data = await api.get<{ reports: DriftReport[]; checkedAt: string }>(
+        `${APP_API}/crons/marrow-drift-check`,
+      );
       setDrift(data.reports ?? []);
       setDriftCheckedAt(data.checkedAt);
+      const drifted = (data.reports ?? []).filter((report) => report.drifted);
+      if (drifted.length > 0) {
+        const message = drifted
+          .map((report) => `${report.targetName}: ${report.missingAnchors.join(', ') || report.summary}`)
+          .join(' | ');
+        setLiveAlerts((current) => [message, ...current].slice(0, 10));
+        setLastEvent(`UI drift detected in ${drifted.length} target(s)`);
+        notify(`UI drift detected: ${message}`);
+      } else {
+        setLastEvent('No UI drift detected');
+      }
       setError('');
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Could not run the drift check';
       setError(message);
-      notify.notify(`Drift check failed: ${message}`);
+      notify(`Drift check failed: ${message}`);
     }
   };
 
-  useEffect(() => { void load(); void runDriftCheck(); void loadEvents(); }, []);
+  useEffect(() => {
+    void load();
+    void loadEvents();
+    void runDriftCheck();
+  }, []);
 
   const approvals = runs.reduce((sum, run) => sum + run.guardedCount, 0);
   const drifted = drift.filter((report) => report.drifted).length;
@@ -168,7 +167,7 @@ export default function App() {
           {liveAlerts.map((message, index) => (
             <li key={`live-${index}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: 8 }}>
               <span>{message}</span>
-              <Badge tone="warning">GUARDRAIL</Badge>
+              <Badge tone="warning">DRIFT</Badge>
             </li>
           ))}
           {events.map((event) => (

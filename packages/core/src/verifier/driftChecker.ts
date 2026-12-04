@@ -1,6 +1,6 @@
 import { launchBrowser } from '../crawler/browser.ts';
 import type { Browser } from 'playwright';
-import { assertResolvedAddressIsPublic, extractAriaAnchors, installNavigationGuard, validateTargetUrl } from '../crawler/ariaExtractor.ts';
+import { assertResolvedAddressIsPublic, extractAriaAnchors, extractDomStateHash, installNavigationGuard, validateTargetUrl } from '../crawler/ariaExtractor.ts';
 import type { AriaAnchor, CompiledRun } from '../types/index.ts';
 
 export interface DriftAnchor {
@@ -33,10 +33,36 @@ function normalize(value: string): string {
  * element with the same role and accessible name, or the same stable
  * `data-anchor-id`. Anything else is a real UI drift.
  */
+/**
+ * Wait until the page's interactive surface stops changing.
+ *
+ * Two consecutive equal counts of the elements a target's controls are made
+ * of means the framework finished rendering. A page that hydrates late is
+ * caught; a static page returns after one extra poll.
+ */
+async function waitForStableDom(page: import('playwright').Page): Promise<void> {
+  const selector = '[data-anchor-id], button, a[href], input, select, textarea, '
+    + '[role="button"], [role="link"], [role="textbox"], [role="combobox"], [role="checkbox"]';
+  let previous = -1;
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const count = await page.locator(selector).count().catch(() => previous);
+    if (count > 0 && count === previous) return;
+    previous = count;
+    await page.waitForTimeout(300);
+  }
+}
+
 export async function checkDrift(run: CompiledRun, sharedBrowser?: Browser): Promise<DriftReport> {
-  const anchors = run.states.flatMap((state) => state.ariaAnchors);
+  // Drift is judged against the state the target is CURRENTLY in. A compiled
+  // statechart holds the anchors of every state (wizard inputs, modal
+  // actions), and the live page shows one state at a time, so comparing the
+  // union of all anchors against one page reports every wizard control as
+  // "missing" even when nothing drifted.
+  let expectedAnchors = run.states.find((state) => state.isInitial)?.ariaAnchors
+    ?? run.states[0]?.ariaAnchors
+    ?? [];
   const unique = new Map<string, DriftAnchor>();
-  for (const anchor of anchors) {
+  for (const anchor of expectedAnchors) {
     if (!unique.has(anchor.id)) {
       unique.set(anchor.id, { id: anchor.id, name: anchor.name, role: anchor.role, present: false });
     }
@@ -59,7 +85,25 @@ export async function checkDrift(run: CompiledRun, sharedBrowser?: Browser): Pro
     const landedUrl = validateTargetUrl(page.url());
     await assertResolvedAddressIsPublic(landedUrl, landedUrl.origin === new URL(specimenOrigin).origin);
     await page.waitForSelector('body', { timeout: 15000 });
+    // A target renders its controls after its framework hydrates. Comparing
+    // anchors before that reports every control as missing, which is drift
+    // fiction rather than drift. Wait for the DOM to stop changing instead of
+    // for the network to go quiet: a keep-alive connection never reaches
+    // networkidle, and a 10s timeout per run makes a sweep far too slow.
+    await waitForStableDom(page);
     live = await extractAriaAnchors(page);
+    const observed = await extractDomStateHash(page);
+    const liveState = run.states.find((state) => state.id === observed.marker)
+      ?? run.states.find((state) => state.domStateHash === observed.hash);
+    if (liveState) {
+      expectedAnchors = liveState.ariaAnchors;
+      unique.clear();
+      for (const anchor of expectedAnchors) {
+        if (!unique.has(anchor.id)) {
+          unique.set(anchor.id, { id: anchor.id, name: anchor.name, role: anchor.role, present: false });
+        }
+      }
+    }
     await context.close();
   } catch (cause) {
     error = cause instanceof Error ? cause.message : 'Could not load the target for drift detection';
