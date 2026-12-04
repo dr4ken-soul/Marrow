@@ -6,7 +6,10 @@ const nextConfig: NextConfig = {
   // (coreBundle.js loads browsers.json at runtime), which crashes every
   // serverless route that transitively imports the crawler. Ship it explicitly.
   outputFileTracingIncludes: {
-    '/**': ['./node_modules/playwright-core/browsers.json'],
+    '/**': [
+      './node_modules/playwright-core/browsers.json',
+      '../../node_modules/playwright-core/browsers.json',
+    ],
   },
 };
 
