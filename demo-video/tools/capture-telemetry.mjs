@@ -1,0 +1,11 @@
+import { chromium } from '/root/Marrow/node_modules/playwright/index.mjs';
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1 });
+await page.goto('http://localhost:3000/api/crew-events', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: '/root/Marrow/demo-video/assets/graphics/marrow-watcher-telemetry.png' });
+await page.goto('http://localhost:3000/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await page.waitForTimeout(2500);
+await page.screenshot({ path: '/root/Marrow/demo-video/assets/graphics/marrow-landing-live.png' });
+await browser.close();
+console.log('captured');

@@ -71,8 +71,8 @@ export const Scene6: React.FC = () => {
           trimBefore={0} trimAfter={216} muted
         />
       </Panel>
-      <Panel x={1008} y={318} w={840} h={472} label="KIRO CREW APP · DRIFT WATCHER" ground="dark" style={{ opacity: reveal(f, 60, 20) }}>
-        <Img src={staticFile('graphics/kiro-crew-marrow-watcher-panel.png')} style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#07080A' }} />
+      <Panel x={1008} y={318} w={840} h={472} label="WATCHER TELEMETRY · LIVE /api/crew-events" ground="dark" style={{ opacity: reveal(f, 60, 20) }}>
+        <Img src={staticFile('graphics/marrow-watcher-telemetry.png')} style={{ width: '100%', height: '100%', objectFit: 'cover', background: '#07080A' }} />
       </Panel>
       <div style={{ position: 'absolute', left: 72, top: 856, display: 'flex', gap: 40 }}>
         {FILES.map((file, i) => {
