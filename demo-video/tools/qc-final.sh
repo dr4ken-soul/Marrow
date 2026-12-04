@@ -54,9 +54,11 @@ for c in caps:
                          capture_output=True).stdout
     tmp = Path('/tmp/sync.png'); tmp.write_bytes(out)
     text = subprocess.run(['tesseract',str(tmp),'stdout','--psm','11'],capture_output=True,text=True).stdout.lower()
-    words = [w for w in re.findall(r"[a-z']+", c['text'].lower()) if len(w) > 3][:4]
-    hit = sum(1 for w in words if w in text)
-    good = hit >= max(1, len(words) - 1)
+    # Compare letter sequences: OCR may merge or split spaced letters ("A P I" -> "APTI").
+    letters = re.sub(r'[^a-z]', '', c['text'].lower())
+    target = re.sub(r'[^a-z]', '', text)
+    chunk = letters[:14]
+    good = chunk in target
     ok += good; bad += 0 if good else 1
     print(f"  t={t:6.2f}s  {'OK  ' if good else 'MISS'}  {c['text'][:56]}")
 print(f"\n{ok}/{ok+bad} caption/voice sync checks passed")

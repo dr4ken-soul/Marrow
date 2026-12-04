@@ -7,8 +7,8 @@ Each scene's voice-over starts **0.35 s** after the scene cut.
 `0:00` - `0:16` (16 s, ground: light, accent: amber)
 
 - **  0.35s -   3.07s**  This is a working freight and customs portal.
-- **  3.07s -   5.11s**  It has no A P I.
-- **  5.11s -   9.87s**  Every action lives in the D O M: a table, a modal, a button.
+- **  3.07s -   5.11s**  It has no A P I.  _(on screen: "It has no API.")_
+- **  5.11s -   9.87s**  Every action lives in the D O M: a table, a modal, a button.  _(on screen: "Every action lives in the DOM: a table, a modal, a button.")_
 
 > Full scene text: This is a working freight and customs portal. It has no A P I. Every action lives in the D O M: a table, a modal, a button.
 
@@ -23,7 +23,7 @@ Each scene's voice-over starts **0.35 s** after the scene cut.
 ## Scene 3 — Crawl, compile, verify
 `0:36` - `0:58` (22 s, ground: dark, accent: emerald)
 
-- ** 36.35s -  48.63s**  Point Marrow at the portal and it crawls the live accessibility tree, compiles a W3C S C X M L statechart, writes E A R S requirements, and fuzzes the result with fast check.
+- ** 36.35s -  48.63s**  Point Marrow at the portal and it crawls the live accessibility tree, compiles a W3C S C X M L statechart, writes E A R S requirements, and fuzzes the result with fast check.  _(on screen: "Point Marrow at the portal and it crawls the live accessibility tree, compiles a W3C SCXML statechart, writes EARS requirements, and fuzzes the result with fast check.")_
 
 > Full scene text: Point Marrow at the portal and it crawls the live accessibility tree, compiles a W3C S C X M L statechart, writes E A R S requirements, and fuzzes the result with fast check.
 
@@ -39,7 +39,7 @@ Each scene's voice-over starts **0.35 s** after the scene cut.
 `1:22` - `1:48` (26 s, ground: black, accent: crimson)
 
 - ** 82.35s -  83.59s**  Destructive actions stop.
-- ** 83.59s -  90.63s**  The void tool is blocked with a four-oh-nine and a dialog naming the selector and the consequence.
+- ** 83.59s -  90.63s**  The void tool is blocked with a four-oh-nine and a dialog naming the selector and the consequence.  _(on screen: "The void tool is blocked with a 409 and a dialog naming the selector and the consequence.")_
 - ** 90.63s -  94.35s**  Nothing runs until a human approves with the token.
 
 > Full scene text: Destructive actions stop. The void tool is blocked with a four-oh-nine and a dialog naming the selector and the consequence. Nothing runs until a human approves with the token.
@@ -47,7 +47,7 @@ Each scene's voice-over starts **0.35 s** after the scene cut.
 ## Scene 6 — What you get, and how it is checked
 `1:48` - `2:12` (24 s, ground: dark, accent: emerald)
 
-- **108.35s - 117.43s**  Every run exports a typed M C P server, the statechart, the E A R S spec, the property tests, and a Kiro Power manifest.
+- **108.35s - 117.43s**  Every run exports a typed M C P server, the statechart, the E A R S spec, the property tests, and a Kiro Power manifest.  _(on screen: "Every run exports a typed MCP server, the statechart, the EARS spec, the property tests, and a Kiro Power manifest.")_
 - **117.43s - 122.51s**  The generated server is typechecked, and its tests are run before you get it.
 
 > Full scene text: Every run exports a typed M C P server, the statechart, the E A R S spec, the property tests, and a Kiro Power manifest. The generated server is typechecked, and its tests are run before you get it.
@@ -63,7 +63,7 @@ Each scene's voice-over starts **0.35 s** after the scene cut.
 ## Scene 8 — Endcard
 `2:36` - `2:46` (10 s, ground: dark, accent: bone)
 
-- **156.35s - 162.75s**  Marrow compiles any portal with no A P I into a formal statechart and a typed M C P server.
+- **156.35s - 162.75s**  Marrow compiles any portal with no A P I into a formal statechart and a typed M C P server.  _(on screen: "Marrow compiles any portal with no API into a formal statechart and a typed MCP server.")_
 - **162.75s - 165.02s**  It never approves a guarded action for you.
 
 > Full scene text: Marrow compiles any portal with no A P I into a formal statechart and a typed M C P server. It never approves a guarded action for you.

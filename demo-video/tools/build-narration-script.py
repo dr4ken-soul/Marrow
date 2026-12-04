@@ -19,7 +19,10 @@ for s in scenes:
     for c in segs:
         abs_start = s['startSec'] + VO_OFFSET + c['startSec']
         abs_end = s['startSec'] + VO_OFFSET + c['endSec']
-        lines.append(f"- **{abs_start:6.2f}s - {abs_end:6.2f}s**  {c['text']}")
+        spoken = c['text']
+        shown = c.get('display', c['text'])
+        suffix = '' if shown == spoken else f"  _(on screen: \"{shown}\")_"
+        lines.append(f"- **{abs_start:6.2f}s - {abs_end:6.2f}s**  {spoken}{suffix}")
     lines += ['', f"> Full scene text: {nar[str(sid)]}", '']
 (ROOT / 'assets/audio/narration-script.md').write_text("\n".join(lines))
 print('narration script written')

@@ -50,8 +50,14 @@ for sid, text in narration.items():
         bounds.append(dur)
     for i, sentence in enumerate(sents):
         start, end = bounds[i], bounds[i + 1]
+        # On-screen spelling: the voice says acronyms letter by letter, the
+        # caption shows them as normal typography.
+        display = sentence
+        for spoken, shown in (('A P I', 'API'), ('D O M', 'DOM'), ('S C X M L', 'SCXML'),
+                              ('M C P', 'MCP'), ('E A R S', 'EARS'), ('four-oh-nine', '409')):
+            display = display.replace(spoken, shown)
         captions.append({
-            'scene': int(sid), 'index': i, 'text': sentence,
+            'scene': int(sid), 'index': i, 'text': sentence, 'display': display,
             'startSec': round(start, 3), 'endSec': round(end, 3),
             'startFrame': round(start * FPS), 'endFrame': round(end * FPS),
         })

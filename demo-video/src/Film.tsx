@@ -36,7 +36,7 @@ export const Film: React.FC = () => {
             name={`caption-${scene.id}-${caption.index}`}
           >
             <CaptionPlate
-              text={caption.text}
+              text={(caption as unknown as { display?: string }).display ?? caption.text}
               from={0}
               to={Math.round((caption.endSec - caption.startSec) * 30)}
               ground={'dark'}
