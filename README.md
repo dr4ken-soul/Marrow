@@ -47,6 +47,16 @@ npm run audit    # copy and policy audit, generated bundle typecheck
 npm run e2e      # browser end-to-end suite against a running server
 ```
 
+## Kiro Crew app
+
+The Crew app (`apps/crew-app`) is packaged and committed, so it installs straight from this repository:
+
+```bash
+kirocrew app install https://github.com/dr4ken-soul/Marrow.git --ref main --subdirectory apps/crew-app
+```
+
+It registers the **Marrow Watcher** app (`apps/crew-app/app.json`): a 30 minute drift check cron, the `marrow-watcher` agent, the `marrow` skill, and the `dist/index.mjs` UI entry. The dashboard reads real telemetry from the live deployment (`/api/runs`, `/api/drift`, `/api/crew-events`), so the run counts and Guardrail alerts it shows are the same numbers the web workbench displays.
+
 ## Kiro artifacts
 
 `.kiro/` holds EARS specs, steering documents, and agent save hooks, and is intentionally tracked in git.
